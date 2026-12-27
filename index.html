@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Gia Phả Việt Nam — Tộc Phả Tương Tác</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
@@ -72,6 +73,24 @@
       transform: translateY(-2px);
       box-shadow: 0 10px 24px -10px rgba(45, 30, 22, 0.35);
     }
+    .tree-connector-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: visible;
+    }
+    .tree-connector-path {
+      fill: none;
+      stroke: rgba(92, 63, 46, 0.55);
+      stroke-width: 1.85;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .tree-connector-arrow {
+      fill: rgba(92, 63, 46, 0.72);
+    }
   </style>
 </head>
 <body class="flex flex-col min-h-screen font-sans bg-cream-50 text-wood-900">
@@ -79,13 +98,22 @@
   <header class="sticky top-0 z-30 bg-wood-900 text-cream-50 border-b border-brass-500/40 shadow-md">
     <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
       <div class="flex items-center gap-3 min-w-0">
-        <div class="w-10 h-10 rounded-xl bg-wood-800 border border-brass-400/60 flex items-center justify-center text-brass-400 font-serif font-bold text-lg shrink-0">
+        <div id="familyEmblem" onclick="openRenameModal()" title="Nhấn để đổi biểu tượng & tên gia phả"
+             class="cursor-pointer w-10 h-10 rounded-xl bg-wood-800 hover:bg-wood-700 border border-brass-400/60 flex items-center justify-center text-brass-400 font-serif font-bold text-lg shrink-0 transition">
           譜
         </div>
         <div class="min-w-0">
-          <h1 class="font-serif text-base sm:text-lg font-bold tracking-wide text-cream-50 truncate">
-            Gia Phả Việt Nam — Tộc Phả Tương Tác
-          </h1>
+          <div class="flex items-center gap-2 min-w-0">
+            <h1 id="familyTitle" onclick="openRenameModal()" title="Nhấn để đổi tên gia phả"
+                class="cursor-pointer font-serif text-base sm:text-lg font-bold tracking-wide text-cream-50 hover:text-brass-400 truncate transition flex items-center gap-1.5">
+              <span id="familyTitleText">Gia Phả Việt Nam — Tộc Phả Tương Tác</span>
+              <span class="text-xs text-brass-400/80 font-sans">✎</span>
+            </h1>
+            <button onclick="openRenameModal()"
+                    class="shrink-0 px-2 py-0.5 rounded-md text-[11px] font-medium bg-wood-800 hover:bg-wood-700 text-brass-400 border border-brass-400/40 transition">
+              Đổi tên
+            </button>
+          </div>
           <p id="headerStats" class="text-[11px] sm:text-xs text-cream-200/80 truncate">
             Đang tải dữ liệu...
           </p>
@@ -112,7 +140,7 @@
           + Thêm người
         </button>
         <button onclick="openIoModal()" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-wood-800 hover:bg-wood-700 text-cream-100 border border-cream-200/20">
-          JSON / Sao lưu
+          Excel / JSON
         </button>
       </div>
     </div>
@@ -188,7 +216,7 @@
 
         <div id="treeViewport" class="relative flex-1 canvas-grid overflow-hidden cursor-grab active:cursor-grabbing select-none">
           <div id="treeStage" class="inline-block min-w-full p-10 origin-top-left" style="transform: translate(0px, 0px) scale(1);">
-            <div id="treeContainer" class="flex justify-center"></div>
+            <div id="treeContainer" class="relative flex justify-center"></div>
           </div>
 
           <!-- Chú giải nổi -->
@@ -294,7 +322,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">Mã ID *</label>
-            <input id="fId" required class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300" placeholder="VD: P501" />
+            <input id="fId" required class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300 uppercase" placeholder="VD: P501" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">Họ và tên *</label>
@@ -329,55 +357,75 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">ID Cha</label>
-            <input id="fFather" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300" placeholder="P001" />
+            <input id="fFather" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300 uppercase" placeholder="P001" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">ID Mẹ</label>
-            <input id="fMother" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300" placeholder="P002" />
+            <input id="fMother" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300 uppercase" placeholder="P002" />
           </div>
         </div>
-        <div>
-          <label class="block text-xs font-semibold text-wood-700 mb-1">ID Vợ/Chồng (cách nhau dấu phẩy)</label>
-          <input id="fSpouses" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300" placeholder="P002, P009" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-wood-700 mb-1">Ghi chú / Tiểu sử / Nơi an táng</label>
-          <textarea id="fNotes" rows="3" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300"></textarea>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-wood-700 mb-1">ID Phối ngẫu (cách nhau bởi dấu phẩy)</label>
+            <input id="fSpouses" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300 uppercase" placeholder="P002, P010" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-wood-700 mb-1">Ghi chú</label>
+            <input id="fNotes" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300" placeholder="Tiểu sử, nơi an táng..." />
+          </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeModal('memberModal')" class="px-4 py-2 rounded-lg bg-cream-200 text-wood-900 text-xs font-medium">Hủy</button>
-          <button type="submit" class="px-4 py-2 rounded-lg bg-wood-900 text-cream-50 text-xs font-semibold border border-brass-400/50">Lưu vào localStorage</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-wood-900 hover:bg-wood-800 text-cream-50 text-xs font-semibold border border-brass-400/50">Lưu thành viên</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Modal Nhập / Xuất JSON -->
+  <!-- Modal Nhập / Xuất Excel & JSON -->
   <div id="ioModal" class="fixed inset-0 z-40 hidden bg-wood-950/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeOnBackdrop(event, 'ioModal')">
     <div class="bg-cream-50 border border-brass-400/50 rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden">
       <div class="bg-wood-900 text-cream-50 px-5 py-3.5 flex items-center justify-between">
-        <h3 class="font-serif text-lg font-bold">Nhập / Xuất dữ liệu JSON & Sao lưu</h3>
+        <h3 class="font-serif text-lg font-bold">Nhập / Xuất dữ liệu Excel & JSON</h3>
         <button onclick="closeModal('ioModal')" class="text-cream-200 hover:text-white text-xl leading-none px-2">✕</button>
       </div>
-      <div class="p-5 space-y-4 text-sm">
+      <div class="p-5 space-y-4 text-sm max-h-[80vh] overflow-y-auto custom-scroll">
+        <!-- Khu vực Excel -->
+        <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2.5">
+          <div class="text-xs font-bold uppercase tracking-wider text-emerald-900">Excel (.xlsx, .xls, .csv)</div>
+          <div class="flex flex-wrap gap-2">
+            <label class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer">
+              Nhập Excel
+              <input id="excelFileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleExcelFile(event)" />
+            </label>
+            <button onclick="downloadExcelTemplate()" class="px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-semibold">
+              Tải mẫu Excel
+            </button>
+            <button onclick="exportExcel()" class="px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-medium">
+              Xuất Excel
+            </button>
+          </div>
+          <p class="text-[11px] text-emerald-900/80">
+            Cột hỗ trợ: <strong>Mã ID</strong> (id), <strong>Họ tên</strong> (fullName), <strong>Giới tính</strong> (gender), <strong>Đời</strong> (generation), <strong>Chi/Phái</strong> (branch), <strong>Năm sinh</strong> (birthYear), <strong>Năm mất</strong> (deathYear), <strong>Mã cha</strong> (fatherId), <strong>Mã mẹ</strong> (motherId), <strong>Mã vợ/chồng</strong> (spouseIds), <strong>Ghi chú</strong> (notes).
+          </p>
+        </div>
+
+        <!-- Khu vực JSON & Đặt lại -->
         <div class="flex flex-wrap gap-2">
-          <button onclick="downloadJSON(false)" class="px-3.5 py-2 rounded-xl bg-wood-900 text-cream-50 text-xs font-medium">
-            Tải file JSON hiện tại
-          </button>
-          <button onclick="downloadSampleJSON()" class="px-3.5 py-2 rounded-xl bg-brass-500 text-wood-950 text-xs font-semibold">
-            Tải file mẫu JSON (~500 người)
+          <button onclick="downloadJSON()" class="px-3.5 py-2 rounded-xl bg-wood-900 text-cream-50 text-xs font-medium">
+            Xuất JSON
           </button>
           <label class="px-3.5 py-2 rounded-xl bg-cream-200 hover:bg-cream-300 text-wood-900 text-xs font-medium cursor-pointer">
-            Chọn file JSON...
+            Nhập JSON...
             <input id="jsonFileInput" type="file" accept=".json,application/json" class="hidden" onchange="handleJsonFile(event)" />
           </label>
-          <button onclick="restoreSampleData()" class="px-3.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300 text-xs font-medium ml-auto">
-            Khôi phục dữ liệu mẫu
+          <button onclick="resetToSingleStarter()" class="px-3.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300 text-xs font-medium ml-auto">
+            Xóa dữ liệu / Đặt lại 1 người
           </button>
         </div>
         <div>
-          <label class="block text-xs font-semibold text-wood-700 mb-1">Dán hoặc chỉnh sửa JSON trực tiếp (mảng đối tượng thành viên):</label>
-          <textarea id="jsonTextarea" rows="12" class="w-full p-3 rounded-xl bg-white border border-cream-300 font-mono text-xs custom-scroll"></textarea>
+          <label class="block text-xs font-semibold text-wood-700 mb-1">Dán hoặc chỉnh sửa JSON trực tiếp (hỗ trợ cả cấu trúc <code>{ metadata, members }</code> hoặc mảng thành viên):</label>
+          <textarea id="jsonTextarea" rows="10" class="w-full p-3 rounded-xl bg-white border border-cream-300 font-mono text-xs custom-scroll"></textarea>
         </div>
         <div class="flex justify-end gap-2">
           <button onclick="closeModal('ioModal')" class="px-4 py-2 rounded-lg bg-cream-200 text-wood-900 text-xs font-medium">Đóng</button>
@@ -386,6 +434,49 @@
           </button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal Đặt tên / Đổi tên gia phả -->
+  <div id="renameModal" class="fixed inset-0 z-40 hidden bg-wood-950/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeOnBackdrop(event, 'renameModal')">
+    <div class="bg-cream-50 border border-brass-400/50 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+      <div class="bg-wood-900 text-cream-50 px-5 py-3.5 flex items-center justify-between border-b border-brass-400/40">
+        <h3 class="font-serif text-lg font-bold">Đặt tên / Đổi tên gia phả</h3>
+        <button onclick="closeModal('renameModal')" class="text-cream-200 hover:text-white text-xl leading-none px-2">✕</button>
+      </div>
+      <form onsubmit="saveMetadata(event)" class="p-5 space-y-4 text-sm">
+        <div>
+          <label class="block text-xs font-semibold text-wood-700 mb-1">Tên gia phả chính *</label>
+          <input id="metaFamilyName" required maxlength="80"
+                 class="w-full px-3 py-2 rounded-xl bg-white border border-cream-300 focus:outline-none focus:ring-2 focus:ring-brass-500"
+                 placeholder="VD: Gia Phả Họ Đặng — Ninh Bình" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-wood-700 mb-1">Dòng phụ đề (tùy chọn)</label>
+          <input id="metaSubtitle" maxlength="100"
+                 class="w-full px-3 py-2 rounded-xl bg-white border border-cream-300 focus:outline-none focus:ring-2 focus:ring-brass-500"
+                 placeholder="VD: Tộc Phả Tương Tác • Chi 1" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-wood-700 mb-1">Ký tự biểu tượng (ô vuông góc trái)</label>
+          <div class="flex items-center gap-3">
+            <input id="metaEmblem" maxlength="2"
+                   class="w-20 text-center font-serif font-bold text-xl px-2 py-2 rounded-xl bg-white border border-cream-300 text-wood-900 focus:outline-none focus:ring-2 focus:ring-brass-500"
+                   placeholder="譜" />
+            <div class="flex flex-wrap gap-1.5 text-xs">
+              <button type="button" onclick="document.getElementById('metaEmblem').value='譜'" class="px-2.5 py-1 rounded-lg bg-cream-200 hover:bg-brass-400/30 font-serif">譜</button>
+              <button type="button" onclick="document.getElementById('metaEmblem').value='鄧'" class="px-2.5 py-1 rounded-lg bg-cream-200 hover:bg-brass-400/30 font-serif">鄧</button>
+              <button type="button" onclick="document.getElementById('metaEmblem').value='阮'" class="px-2.5 py-1 rounded-lg bg-cream-200 hover:bg-brass-400/30 font-serif">阮</button>
+              <button type="button" onclick="document.getElementById('metaEmblem').value='Đ'" class="px-2.5 py-1 rounded-lg bg-cream-200 hover:bg-brass-400/30 font-serif">Đ</button>
+            </div>
+          </div>
+          <p class="text-[11px] text-wood-600 mt-1">Hỗ trợ chữ Hán, chữ cái viết tắt (tối đa 2 ký tự).</p>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('renameModal')" class="px-4 py-2 rounded-lg bg-cream-200 text-wood-900 text-xs font-medium">Hủy</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-wood-900 hover:bg-wood-800 text-cream-50 text-xs font-semibold border border-brass-400/50">Lưu tên gia phả</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -400,13 +491,17 @@
      */
     const STORAGE_KEY = 'vietnam_family_tree_v1_data';
     const STORAGE_ROOT_KEY = 'vietnam_family_tree_v1_root';
+    const STORAGE_META_KEY = 'vietnam_family_tree_v1_meta';
 
-    const SURNAMES = ['Nguyễn', 'Trần', 'Lê', 'Phạm', 'Hoàng', 'Huỳnh', 'Phan', 'Vũ', 'Đặng', 'Bùi', 'Đỗ', 'Hồ'];
-    const MALE_MIDS = ['Văn', 'Đức', 'Minh', 'Quang', 'Hữu', 'Thành', 'Công', 'Gia', 'Đình', 'Tuấn'];
-    const FEMALE_MIDS = ['Thị', 'Ngọc', 'Thu', 'Phương', 'Mai', 'Lan', 'Hương', 'Thùy', 'Khánh', 'Bích'];
-    const GIVEN_NAMES = ['An', 'Bình', 'Dũng', 'Hải', 'Hùng', 'Khoa', 'Lâm', 'Nam', 'Phong', 'Quân', 'Sơn', 'Tùng', 'Vinh', 'Hà', ' Linh', 'Ngân', 'Trang', 'Vy', 'Yến'];
-    const BRANCHES = ['Chi Trưởng (Chi 1)', 'Chi Hai (Chi 2)', 'Chi Ba (Chi 3)', 'Chi Tư (Chi 4)'];
+    const DEFAULT_META = {
+      familyName: 'Gia Phả Việt Nam — Tộc Phả Tương Tác',
+      subtitle: '',
+      emblem: '譜',
+    };
 
+    const BRANCHES = ['Chi 1', 'Chi 2', 'Chi 3', 'Chi 4'];
+
+    let familyMeta = { ...DEFAULT_META };
     let members = [];
     let memberMap = new Map();
     let childrenMap = new Map();
@@ -417,150 +512,23 @@
     // Trạng thái pan/zoom cho cây gia phả
     let viewState = { scale: 1, x: 0, y: 0, dragging: false, startX: 0, startY: 0 };
 
-    // Sinh bộ dữ liệu mẫu ~500 người nhiều đời, nhiều chi/phái
-    function generateSampleData(targetCount = 500) {
-      const list = [];
-      let seq = 1;
-      const makeId = () => `P${String(seq++).padStart(3, '0')}`;
-      const pick = (arr, seed) => arr[Math.abs(seed) % arr.length];
-
-      // Đời 1: Cụ Tổ & Cụ Bà
-      const rootId = makeId();
-      const rootSpouseId = makeId();
-      const mainSurname = 'Nguyễn';
-
-      list.push({
-        id: rootId,
-        name: `${mainSurname} Văn Khai`,
-        gender: 'M',
-        generation: 1,
-        branch: 'Tộc Gốc',
-        birthYear: 1865,
-        deathYear: 1938,
-        fatherId: '',
-        motherId: '',
-        spouses: [rootSpouseId],
-        notes: 'Cụ Thủy tổ khai canh, lập từ đường tại quê nhà.'
-      });
-      list.push({
-        id: rootSpouseId,
-        name: `Trần Thị Đoan`,
-        gender: 'F',
-        generation: 1,
-        branch: 'Tộc Gốc',
-        birthYear: 1870,
-        deathYear: 1945,
-        fatherId: '',
-        motherId: '',
-        spouses: [rootId],
-        notes: 'Cụ Bà chính thất, hiền hậu, lo việc hương hỏa.'
-      });
-
-      // Đời 2: 4 Chi/Phái
-      const gen2 = [];
-      for (let c = 0; c < 4; c++) {
-        const id = makeId();
-        const spId = makeId();
-        const birth = 1898 + c * 6;
-        const m = {
-          id,
-          name: `${mainSurname} ${pick(MALE_MIDS, c * 3 + 1)} ${pick(GIVEN_NAMES, c * 7 + 2).trim()}`,
+    // Tạo dữ liệu mặc định chỉ gồm 1 thành viên gốc để người dùng tự nhập hoặc nạp Excel/JSON
+    function createStarterData() {
+      return [
+        {
+          id: 'P001',
+          name: 'Cụ Tổ (Sửa tên tại đây)',
           gender: 'M',
-          generation: 2,
-          branch: BRANCHES[c],
-          birthYear: birth,
-          deathYear: birth + 68 + (c % 5),
-          fatherId: rootId,
-          motherId: rootSpouseId,
-          spouses: [spId],
-          notes: `Người khởi lập ${BRANCHES[c]}.`
-        };
-        list.push(m);
-        list.push({
-          id: spId,
-          name: `${pick(SURNAMES, c + 2)} ${pick(FEMALE_MIDS, c + 1)} ${pick(GIVEN_NAMES, c * 5 + 4).trim()}`,
-          gender: 'F',
-          generation: 2,
-          branch: BRANCHES[c],
-          birthYear: birth + 3,
-          deathYear: birth + 76,
+          generation: 1,
+          branch: 'Chi 1',
+          birthYear: 1900,
+          deathYear: null,
           fatherId: '',
           motherId: '',
-          spouses: [id],
-          notes: `Phối ngẫu đời 2 — ${BRANCHES[c]}.`
-        });
-        gen2.push(m);
-      }
-
-      // Sinh nối tiếp các đời cho đến ~500 người
-      let frontier = gen2;
-      let currentGen = 3;
-      while (list.length < targetCount && frontier.length > 0) {
-        const nextFrontier = [];
-        for (let i = 0; i < frontier.length && list.length < targetCount; i++) {
-          const parent = frontier[i];
-          const spouseId = parent.spouses?.[0] || '';
-          const childCount = currentGen <= 4 ? 3 : (i % 3 === 0 ? 2 : 1);
-
-          for (let k = 0; k < childCount && list.length < targetCount; k++) {
-            const seed = seq * 13 + k * 7 + i;
-            const isMale = (seed % 10) < 6;
-            const childId = makeId();
-            const birthYear = Math.min(2024, (parent.birthYear || 1930) + 26 + (k * 3) + (seed % 5));
-            const isDeceased = birthYear < 1952;
-            const child = {
-              id: childId,
-              name: isMale
-                ? `${mainSurname} ${pick(MALE_MIDS, seed)} ${pick(GIVEN_NAMES, seed + 3).trim()}`
-                : `${mainSurname} ${pick(FEMALE_MIDS, seed)} ${pick(GIVEN_NAMES, seed + 5).trim()}`,
-              gender: isMale ? 'M' : 'F',
-              generation: currentGen,
-              branch: parent.branch,
-              birthYear,
-              deathYear: isDeceased ? birthYear + 62 + (seed % 18) : null,
-              fatherId: parent.gender === 'M' ? parent.id : spouseId,
-              motherId: parent.gender === 'F' ? parent.id : spouseId,
-              spouses: [],
-              notes: `Thành viên đời ${currentGen}, ${parent.branch}.`
-            };
-
-            // Thêm vợ/chồng cho một phần thành viên để cây phong phú
-            if (list.length < targetCount && (seed % 3 !== 0 || currentGen <= 4)) {
-              const spId = makeId();
-              child.spouses.push(spId);
-              list.push({
-                id: spId,
-                name: isMale
-                  ? `${pick(SURNAMES, seed + 1)} ${pick(FEMALE_MIDS, seed + 2)} ${pick(GIVEN_NAMES, seed + 6).trim()}`
-                  : `${pick(SURNAMES, seed + 4)} ${pick(MALE_MIDS, seed + 1)} ${pick(GIVEN_NAMES, seed + 8).trim()}`,
-                gender: isMale ? 'F' : 'M',
-                generation: currentGen,
-                branch: parent.branch,
-                birthYear: birthYear + (isMale ? -2 : 2),
-                deathYear: isDeceased ? birthYear + 70 : null,
-                fatherId: '',
-                motherId: '',
-                spouses: [childId],
-                notes: `Dâu/rể ${parent.branch}.`
-              });
-            }
-
-            list.push(child);
-            if (currentGen < 7) nextFrontier.push(child);
-          }
+          spouses: [],
+          notes: 'Nhấn Sửa để cập nhật thông tin cụ tổ hoặc nhập file Excel/JSON để nạp dữ liệu dòng họ.'
         }
-        frontier = nextFrontier;
-        currentGen++;
-      }
-
-      // Cài đặt 2 trường hợp lỗi mẫu để người dùng kiểm thử chức năng Kiểm tra lỗi
-      if (list.length > 25) {
-        list[20].notes = (list[20].notes || '') + ' [Mẫu lỗi: năm mất < năm sinh]';
-        list[20].deathYear = list[20].birthYear - 5;
-        list[25].id = list[24].id; // trùng ID mẫu
-      }
-
-      return list;
+      ];
     }
 
     function rebuildIndexes() {
@@ -574,18 +542,106 @@
           if (!childrenMap.get(pid).includes(m.id)) childrenMap.get(pid).push(m.id);
         }
       }
+      recalculateGenerations();
+    }
+
+    function recalculateGenerations() {
+      if (!members.length) return;
+
+      // Xác định gốc tính đời: ưu tiên currentRootId, sau đó các thành viên không có cha/mẹ
+      const roots = [];
+      if (currentRootId && memberMap.has(currentRootId)) roots.push(currentRootId);
+      for (const m of members) {
+        const hasParent = (m.fatherId && memberMap.has(m.fatherId)) || (m.motherId && memberMap.has(m.motherId));
+        if (!hasParent && !roots.includes(m.id)) roots.push(m.id);
+      }
+
+      const computedGen = new Map();
+      const queue = [];
+
+      for (const rid of roots) {
+        const person = memberMap.get(rid);
+        const baseGen = Number(person?.generation) > 0 ? Number(person.generation) : 1;
+        computedGen.set(rid, baseGen);
+        queue.push({ id: rid, gen: baseGen });
+      }
+
+      while (queue.length) {
+        const { id, gen } = queue.shift();
+        const kids = childrenMap.get(id) || [];
+        for (const kidId of kids) {
+          const nextGen = gen + 1;
+          const prevGen = computedGen.get(kidId);
+          if (prevGen === undefined || nextGen > prevGen) {
+            computedGen.set(kidId, nextGen);
+            queue.push({ id: kidId, gen: nextGen });
+          }
+        }
+      }
+
+      for (const m of members) {
+        if (m.manualGeneration) {
+          m.generation = Number(m.generation) || 1;
+        } else if (computedGen.has(m.id)) {
+          m.generation = computedGen.get(m.id);
+        } else {
+          m.generation = Number(m.generation) || 1;
+        }
+      }
     }
 
     function saveToStorage() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+        localStorage.setItem(STORAGE_META_KEY, JSON.stringify(familyMeta));
         if (currentRootId) localStorage.setItem(STORAGE_ROOT_KEY, currentRootId);
       } catch (err) {
         showToast('Không thể lưu vào localStorage: ' + err.message);
       }
     }
 
+    function applyFamilyMetadata() {
+      const title = (familyMeta.familyName || DEFAULT_META.familyName).trim();
+      const emblem = (familyMeta.emblem || DEFAULT_META.emblem).trim().slice(0, 2) || '譜';
+      familyMeta.familyName = title;
+      familyMeta.emblem = emblem;
+      document.getElementById('familyTitleText').textContent = title;
+      document.getElementById('familyEmblem').textContent = emblem;
+      document.title = familyMeta.subtitle ? `${title} — ${familyMeta.subtitle}` : title;
+      updateHeaderStats();
+    }
+
+    function openRenameModal() {
+      document.getElementById('metaFamilyName').value = familyMeta.familyName || DEFAULT_META.familyName;
+      document.getElementById('metaSubtitle').value = familyMeta.subtitle || '';
+      document.getElementById('metaEmblem').value = familyMeta.emblem || DEFAULT_META.emblem;
+      document.getElementById('renameModal').classList.remove('hidden');
+    }
+
+    function saveMetadata(e) {
+      e.preventDefault();
+      familyMeta = {
+        familyName: document.getElementById('metaFamilyName').value.trim() || DEFAULT_META.familyName,
+        subtitle: document.getElementById('metaSubtitle').value.trim(),
+        emblem: document.getElementById('metaEmblem').value.trim().slice(0, 2) || DEFAULT_META.emblem,
+      };
+      applyFamilyMetadata();
+      saveToStorage();
+      closeModal('renameModal');
+      showToast('Đã cập nhật tên và biểu tượng gia phả.');
+    }
+
     function loadInitialData() {
+      try {
+        const rawMeta = localStorage.getItem(STORAGE_META_KEY);
+        if (rawMeta) {
+          const parsedMeta = JSON.parse(rawMeta);
+          if (parsedMeta && typeof parsedMeta === 'object') {
+            familyMeta = { ...DEFAULT_META, ...parsedMeta };
+          }
+        }
+      } catch (_) {}
+
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
@@ -597,7 +653,7 @@
           }
         }
       } catch (_) {}
-      members = generateSampleData(500);
+      members = createStarterData();
       currentRootId = members[0].id;
       saveToStorage();
     }
@@ -658,7 +714,8 @@
       relB.innerHTML = optionsHtml;
       if (prevA && memberMap.has(prevA)) relA.value = prevA;
       if (prevB && memberMap.has(prevB)) relB.value = prevB;
-      else if (members[10]) relB.value = members[10].id;
+      else if (members[1]) relB.value = members[1].id;
+      else if (members[0]) relB.value = members[0].id;
     }
 
     function renderSidebarList() {
@@ -781,27 +838,19 @@
         `).join('');
 
         const kidsHtml = (isExpanded && kids.length > 0) ? `
-          <div class="relative pt-7 flex items-start justify-center gap-4">
-            <div class="absolute top-0 left-1/2 -translate-x-1/2 w-0.5 h-4 bg-wood-700/50"></div>
-            ${kids.map((kidId, idx) => {
-              const showLeftBar = kids.length > 1 && idx > 0;
-              const showRightBar = kids.length > 1 && idx < kids.length - 1;
-              return `
-                <div class="relative flex flex-col items-center">
-                  ${showLeftBar ? '<div class="absolute -top-3 left-0 right-1/2 h-0.5 bg-wood-700/50"></div>' : ''}
-                  ${showRightBar ? '<div class="absolute -top-3 left-1/2 right-0 h-0.5 bg-wood-700/50"></div>' : ''}
-                  <div class="absolute -top-3 left-1/2 -translate-x-1/2 w-0.5 h-3 bg-wood-700/50"></div>
-                  ${buildNodeHtml(kidId, depth + 1)}
-                </div>
-              `;
-            }).join('')}
+          <div class="tree-children pt-10 flex items-start justify-center gap-5" data-parent-id="${escapeHtml(person.id)}">
+            ${kids.map((kidId) => `
+              <div class="tree-child-slot relative flex flex-col items-center" data-child-id="${escapeHtml(kidId)}">
+                ${buildNodeHtml(kidId, depth + 1)}
+              </div>
+            `).join('')}
           </div>
         ` : '';
 
         return `
-          <div class="flex flex-col items-center">
+          <div class="tree-node-unit relative flex flex-col items-center" data-node-id="${escapeHtml(person.id)}">
             <div class="flex items-center gap-1.5">
-              <div onclick="openProfile('${escapeJs(person.id)}')"
+              <div data-card-for="${escapeHtml(person.id)}" onclick="openProfile('${escapeJs(person.id)}')"
                    class="node-card cursor-pointer px-3.5 py-2.5 rounded-xl bg-white border-2 ${borderAccent} shadow-sm min-w-[175px] max-w-[220px]">
                 <div class="flex items-center justify-between gap-2 text-[10px] text-wood-600">
                   <span class="flex items-center gap-1.5 font-semibold text-wood-800">
@@ -818,7 +867,7 @@
             </div>
 
             ${kids.length > 0 ? `
-              <button onclick="toggleNode('${escapeJs(person.id)}', event)"
+              <button data-toggle-for="${escapeHtml(person.id)}" onclick="toggleNode('${escapeJs(person.id)}', event)"
                       class="-mt-2.5 z-10 px-2.5 py-0.5 rounded-full bg-wood-900 hover:bg-wood-800 text-brass-400 border border-brass-400/60 text-[11px] font-semibold shadow">
                 ${isExpanded ? `− (${kids.length})` : `+ (${kids.length})`}
               </button>
@@ -831,7 +880,122 @@
 
       visited.clear();
       container.innerHTML = buildNodeHtml(currentRootId, 1);
+      requestAnimationFrame(drawCurvedArrows);
       updateHeaderStats();
+    }
+
+    // Vẽ mũi tên đường cong mềm (cubic bezier) nối từ nút +/- (hoặc thẻ cha) tới từng thẻ con
+    function hashStringToIndex(str, modulo) {
+      let hash = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        hash ^= str.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      return Math.abs(hash) % modulo;
+    }
+
+    function getBranchArrowPalette(parentId, siblingIndex, prevPaletteIndex) {
+      const palette = [
+        { stroke: 'rgba(180, 83, 9, 0.78)', fill: 'rgba(180, 83, 9, 0.92)' },     // Hổ phách / đồng trầm
+        { stroke: 'rgba(3, 105, 161, 0.78)', fill: 'rgba(3, 105, 161, 0.92)' },   // Xanh cổ vịt
+        { stroke: 'rgba(15, 118, 110, 0.78)', fill: 'rgba(15, 118, 110, 0.92)' },  // Xanh ngọc đậm
+        { stroke: 'rgba(190, 24, 93, 0.76)', fill: 'rgba(190, 24, 93, 0.9)' },     // Hồng cánh sen đậm
+        { stroke: 'rgba(109, 40, 217, 0.76)', fill: 'rgba(109, 40, 217, 0.9)' },   // Tím trầm
+        { stroke: 'rgba(77, 124, 15, 0.78)', fill: 'rgba(77, 124, 15, 0.92)' },    // Xanh ô liu
+        { stroke: 'rgba(194, 65, 12, 0.78)', fill: 'rgba(194, 65, 12, 0.92)' },    // Cam đất
+        { stroke: 'rgba(51, 65, 85, 0.78)', fill: 'rgba(51, 65, 85, 0.92)' },      // Xám xanh thép
+      ];
+
+      let idx = (hashStringToIndex(String(parentId || ''), palette.length) + siblingIndex) % palette.length;
+      if (idx === prevPaletteIndex) {
+        idx = (idx + 1) % palette.length;
+      }
+      return { index: idx, ...palette[idx] };
+    }
+
+    function drawCurvedArrows() {
+      const container = document.getElementById('treeContainer');
+      if (!container) return;
+
+      container.querySelectorAll('svg.tree-connector-svg').forEach(el => el.remove());
+
+      const cRect = container.getBoundingClientRect();
+      if (!cRect.width || !cRect.height) return;
+
+      const scale = viewState.scale || 1;
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(svgNS, 'svg');
+      svg.classList.add('tree-connector-svg');
+      svg.setAttribute('viewBox', `0 0 ${container.offsetWidth} ${container.offsetHeight}`);
+
+      const defs = document.createElementNS(svgNS, 'defs');
+      svg.appendChild(defs);
+
+      const units = container.querySelectorAll('.tree-node-unit');
+      let prevPaletteIndex = -1;
+      let groupCounter = 0;
+
+      units.forEach(unit => {
+        const parentId = unit.getAttribute('data-node-id');
+        const kidsWrap = unit.querySelector(':scope > .tree-children');
+        if (!kidsWrap) return;
+
+        const toggleBtn = unit.querySelector(`:scope > button[data-toggle-for="${CSS.escape(parentId)}"]`);
+        const parentCard = unit.querySelector(`:scope > div > div[data-card-for="${CSS.escape(parentId)}"]`);
+        const anchorEl = toggleBtn || parentCard;
+        if (!anchorEl) return;
+
+        const colorSpec = getBranchArrowPalette(parentId, groupCounter++, prevPaletteIndex);
+        prevPaletteIndex = colorSpec.index;
+
+        const markerId = `softArrowHead_${colorSpec.index}`;
+        if (!defs.querySelector(`#${markerId}`)) {
+          const marker = document.createElementNS(svgNS, 'marker');
+          marker.setAttribute('id', markerId);
+          marker.setAttribute('viewBox', '0 0 10 10');
+          marker.setAttribute('refX', '7.5');
+          marker.setAttribute('refY', '5');
+          marker.setAttribute('markerWidth', '6.5');
+          marker.setAttribute('markerHeight', '6.5');
+          marker.setAttribute('orient', 'auto-start-reverse');
+
+          const arrowPoly = document.createElementNS(svgNS, 'path');
+          arrowPoly.setAttribute('d', 'M 1 1.5 L 8.5 5 L 1 8.5 Q 3.2 5 1 1.5 Z');
+          arrowPoly.setAttribute('fill', colorSpec.fill);
+          marker.appendChild(arrowPoly);
+          defs.appendChild(marker);
+        }
+
+        const aRect = anchorEl.getBoundingClientRect();
+        const startX = (aRect.left + aRect.width / 2 - cRect.left) / scale;
+        const startY = (aRect.bottom - cRect.top) / scale + 1;
+
+        const slots = kidsWrap.querySelectorAll(':scope > .tree-child-slot');
+        slots.forEach(slot => {
+          const childId = slot.getAttribute('data-child-id');
+          const childCard = slot.querySelector(`:scope > .tree-node-unit > div > div[data-card-for="${CSS.escape(childId)}"]`);
+          if (!childCard) return;
+
+          const kRect = childCard.getBoundingClientRect();
+          const endX = (kRect.left + kRect.width / 2 - cRect.left) / scale;
+          const endY = (kRect.top - cRect.top) / scale - 5;
+
+          const deltaY = Math.max(22, endY - startY);
+          const cp1X = startX;
+          const cp1Y = startY + deltaY * 0.55;
+          const cp2X = endX;
+          const cp2Y = endY - deltaY * 0.45;
+
+          const path = document.createElementNS(svgNS, 'path');
+          path.setAttribute('d', `M ${startX.toFixed(1)} ${startY.toFixed(1)} C ${cp1X.toFixed(1)} ${cp1Y.toFixed(1)}, ${cp2X.toFixed(1)} ${cp2Y.toFixed(1)}, ${endX.toFixed(1)} ${endY.toFixed(1)}`);
+          path.setAttribute('class', 'tree-connector-path');
+          path.setAttribute('stroke', colorSpec.stroke);
+          path.setAttribute('marker-end', `url(#${markerId})`);
+          svg.appendChild(path);
+        });
+      });
+
+      container.prepend(svg);
     }
 
     // Zoom & Pan cho cây gia phả
@@ -965,7 +1129,76 @@
         document.getElementById('fId').readOnly = false;
         document.getElementById('fId').value = `P${String(members.length + 1).padStart(3, '0')}`;
         document.getElementById('fBranch').value = BRANCHES[0];
+        document.getElementById('fGen').value = 1;
       }
+      document.getElementById('memberModal').classList.remove('hidden');
+    }
+
+    function suggestGenerationFromParents() {
+      const fatherId = document.getElementById('fFather').value.trim().toUpperCase();
+      const motherId = document.getElementById('fMother').value.trim().toUpperCase();
+      const father = fatherId ? memberMap.get(fatherId) : null;
+      const mother = motherId ? memberMap.get(motherId) : null;
+      const parentGen = Math.max(
+        father?.generation ? Number(father.generation) : 0,
+        mother?.generation ? Number(mother.generation) : 0
+      );
+      if (parentGen > 0) {
+        document.getElementById('fGen').value = parentGen + 1;
+      }
+    }
+
+    function saveMember(e) {
+      e.preventDefault();
+      const mode = document.getElementById('formMode').value;
+      const existing = mode === 'edit' ? memberMap.get(document.getElementById('fId').value.trim().toUpperCase()) : null;
+      const fatherId = document.getElementById('fFather').value.trim().toUpperCase();
+      const motherId = document.getElementById('fMother').value.trim().toUpperCase();
+      const inputGen = Number(document.getElementById('fGen').value) || 1;
+
+      const father = fatherId ? memberMap.get(fatherId) : null;
+      const mother = motherId ? memberMap.get(motherId) : null;
+      const parentGen = Math.max(
+        father?.generation ? Number(father.generation) : 0,
+        mother?.generation ? Number(mother.generation) : 0
+      );
+      const computedGen = parentGen > 0 ? parentGen + 1 : inputGen;
+
+      const record = {
+        id: document.getElementById('fId').value.trim().toUpperCase(),
+        name: document.getElementById('fName').value.trim(),
+        gender: document.getElementById('fGender').value,
+        generation: computedGen,
+        manualGeneration: existing ? Boolean(existing.manualGeneration) : false,
+        birthYear: document.getElementById('fBirth').value ? Number(document.getElementById('fBirth').value) : null,
+        deathYear: document.getElementById('fDeath').value ? Number(document.getElementById('fDeath').value) : null,
+        branch: document.getElementById('fBranch').value.trim(),
+        fatherId,
+        motherId,
+        spouses: document.getElementById('fSpouses').value.split(',').map(s => s.trim().toUpperCase()).filter(Boolean),
+        notes: document.getElementById('fNotes').value.trim(),
+      };
+
+      if (mode === 'add') {
+        if (memberMap.has(record.id)) {
+          showToast(`Mã ID ${record.id} đã tồn tại.`);
+          return;
+        }
+        members.push(record);
+      } else {
+        const idx = members.findIndex(m => m.id === record.id);
+        if (idx >= 0) members[idx] = record;
+      }
+
+      rebuildIndexes();
+      saveToStorage();
+      populateSelectors();
+      renderSidebarList();
+      renderTree();
+      renderAudit();
+      closeModal('memberModal');
+      showToast(`Đã lưu ${record.name} (Đời ${record.generation}) vào localStorage.`);
+    }
       document.getElementById('memberModal').classList.remove('hidden');
     }
 
@@ -973,16 +1206,16 @@
       e.preventDefault();
       const mode = document.getElementById('formMode').value;
       const record = {
-        id: document.getElementById('fId').value.trim(),
+        id: document.getElementById('fId').value.trim().toUpperCase(),
         name: document.getElementById('fName').value.trim(),
         gender: document.getElementById('fGender').value,
         generation: Number(document.getElementById('fGen').value) || 1,
         birthYear: document.getElementById('fBirth').value ? Number(document.getElementById('fBirth').value) : null,
         deathYear: document.getElementById('fDeath').value ? Number(document.getElementById('fDeath').value) : null,
         branch: document.getElementById('fBranch').value.trim(),
-        fatherId: document.getElementById('fFather').value.trim(),
-        motherId: document.getElementById('fMother').value.trim(),
-        spouses: document.getElementById('fSpouses').value.split(',').map(s => s.trim()).filter(Boolean),
+        fatherId: document.getElementById('fFather').value.trim().toUpperCase(),
+        motherId: document.getElementById('fMother').value.trim().toUpperCase(),
+        spouses: document.getElementById('fSpouses').value.split(',').map(s => s.trim().toUpperCase()).filter(Boolean),
         notes: document.getElementById('fNotes').value.trim(),
       };
 
@@ -1044,64 +1277,58 @@
         }
       }
 
-      const queue = [[idA]];
+      const queue = [{ id: idA, path: [{ id: idA, label: '' }] }];
       const visited = new Set([idA]);
-      const edgeLabels = new Map();
       let foundPath = null;
 
       while (queue.length) {
-        const path = queue.shift();
-        const curr = path[path.length - 1];
-        if (curr === idB) {
-          foundPath = path;
+        const cur = queue.shift();
+        if (cur.id === idB) {
+          foundPath = cur.path;
           break;
         }
-        for (const edge of (adj.get(curr) || [])) {
+        for (const edge of (adj.get(cur.id) || [])) {
           if (!visited.has(edge.to)) {
             visited.add(edge.to);
-            edgeLabels.set(`${curr}->${edge.to}`, edge.label);
-            queue.push([...path, edge.to]);
+            queue.push({ id: edge.to, path: [...cur.path, { id: edge.to, label: edge.label }] });
           }
         }
       }
 
       if (!foundPath) {
-        resEl.innerHTML = `<div class="text-rose-700 font-medium">Không tìm thấy đường kết nối giữa ${escapeHtml(personA.name)} và ${escapeHtml(personB.name)} trong dữ liệu hiện tại.</div>`;
+        resEl.innerHTML = `
+          <div class="text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm">
+            Không tìm thấy đường liên kết giữa <strong>${escapeHtml(personA.name)}</strong> và <strong>${escapeHtml(personB.name)}</strong>.
+            Hãy kiểm tra lại liên kết cha/mẹ hoặc phối ngẫu.
+          </div>
+        `;
         return;
       }
 
       const genDiff = (personB.generation || 0) - (personA.generation || 0);
-      let hint = `Cách nhau ${foundPath.length - 1} bước kết nối (chênh lệch ${Math.abs(genDiff)} đời).`;
-      if (foundPath.length === 2) {
-        hint = `Quan hệ trực tiếp: ${edgeLabels.get(`${idA}->${idB}`) || 'họ hàng'}.`;
-      } else if (genDiff > 0) {
-        hint = `Gợi ý: ${personA.name} thuộc bề trên (lệch ${genDiff} đời, có thể là ông/bà, chú/bác/cô/dì...).`;
-      } else if (genDiff < 0) {
-        hint = `Gợi ý: ${personA.name} thuộc bề dưới (lệch ${Math.abs(genDiff)} đời, có thể là cháu/chắt...).`;
-      } else {
-        hint = 'Gợi ý: Cùng đời (có thể là anh/chị/em ruột hoặc anh/chị/em họ).';
-      }
-
-      const chainHtml = foundPath.map((id, idx) => {
-        const p = memberMap.get(id);
-        const edge = idx < foundPath.length - 1 ? edgeLabels.get(`${id}->${foundPath[idx + 1]}`) : '';
-        return `
-          <div class="flex items-center gap-2">
-            <button onclick="openProfile('${escapeJs(p.id)}')" class="px-3 py-2 rounded-xl bg-cream-100 hover:bg-cream-200 border border-brass-400/60 text-left">
-              <div class="text-xs font-bold text-wood-950">${escapeHtml(p.name)}</div>
-              <div class="text-[10px] text-wood-600">${escapeHtml(p.id)} • Đời ${p.generation || '?'}</div>
-            </button>
-            ${edge ? `<span class="text-xs font-semibold text-brass-600 bg-brass-400/15 px-2 py-0.5 rounded-full">→ ${escapeHtml(edge)} →</span>` : ''}
-          </div>
-        `;
-      }).join('');
+      let hint = 'Có liên kết trong gia phả.';
+      if (genDiff > 0) hint = `${personA.name} thuộc bề trên ${personB.name} khoảng ${genDiff} đời.`;
+      else if (genDiff < 0) hint = `${personA.name} thuộc bề dưới ${personB.name} khoảng ${Math.abs(genDiff)} đời.`;
+      else hint = `Hai người cùng bậc đời (chênh lệch 0 đời).`;
 
       resEl.innerHTML = `
-        <div class="mb-4 p-3.5 rounded-xl bg-cream-100 border border-brass-400/40">
-          <div class="font-semibold text-wood-950">${escapeHtml(hint)}</div>
-          <div class="text-xs text-wood-600 mt-0.5">Độ dài đường đi ngắn nhất: ${foundPath.length - 1} bậc</div>
+        <div class="mb-4 p-3.5 rounded-xl bg-cream-100 border border-brass-400/50">
+          <div class="text-xs uppercase tracking-wider text-brass-600 font-bold">Gợi ý xưng hô cơ bản</div>
+          <div class="text-base font-serif font-bold text-wood-950 mt-0.5">${escapeHtml(hint)}</div>
+          <div class="text-xs text-wood-600 mt-0.5">Độ dài chuỗi nối: ${foundPath.length - 1} bước</div>
         </div>
-        <div class="flex flex-wrap items-center gap-2">${chainHtml}</div>
+        <div class="flex flex-wrap items-center gap-2">
+          ${foundPath.map((step, i) => {
+            const p = memberMap.get(step.id);
+            return `
+              ${i > 0 ? `<span class="px-2 py-0.5 rounded-full bg-wood-900 text-brass-400 text-xs font-semibold">${escapeHtml(step.label)} →</span>` : ''}
+              <button onclick="openProfile('${escapeJs(p.id)}')" class="px-3 py-2 rounded-xl bg-white border border-cream-300 hover:border-brass-500 text-left shadow-xs">
+                <div class="text-xs font-bold text-wood-900">${escapeHtml(p.name)}</div>
+                <div class="text-[10px] text-wood-600">${escapeHtml(p.id)} • Đời ${p.generation || '?'}</div>
+              </button>
+            `;
+          }).join('')}
+        </div>
       `;
     }
 
@@ -1112,98 +1339,163 @@
 
       for (const m of members) {
         if (seenIds.has(m.id)) {
-          issues.push({ type: 'dup_id', level: 'error', id: m.id, msg: `Trùng mã ID "${m.id}" (${m.name}).` });
+          issues.push({ type: 'Trùng ID', severity: 'error', id: m.id, msg: `Mã ID "${m.id}" xuất hiện nhiều lần.` });
         }
         seenIds.add(m.id);
 
         if (m.birthYear && m.deathYear && Number(m.deathYear) < Number(m.birthYear)) {
-          issues.push({ type: 'year', level: 'error', id: m.id, msg: `${m.name} (${m.id}) có năm mất (${m.deathYear}) nhỏ hơn năm sinh (${m.birthYear}).` });
+          issues.push({ type: 'Năm mất < năm sinh', severity: 'warn', id: m.id, msg: `${m.name} (${m.id}): mất ${m.deathYear} < sinh ${m.birthYear}.` });
+        }
+        if (m.fatherId && !memberMap.has(m.fatherId)) {
+          issues.push({ type: 'Thiếu liên kết cha', severity: 'warn', id: m.id, msg: `${m.name} (${m.id}) trỏ tới ID cha "${m.fatherId}" không tồn tại.` });
+        }
+        if (m.motherId && !memberMap.has(m.motherId)) {
+          issues.push({ type: 'Thiếu liên kết mẹ', severity: 'warn', id: m.id, msg: `${m.name} (${m.id}) trỏ tới ID mẹ "${m.motherId}" không tồn tại.` });
         }
       }
 
-      // Kiểm tra vòng lặp cha - con
-      const visiting = new Set();
-      const visited = new Set();
-      const dfsCycle = (id, stack) => {
-        if (visiting.has(id)) {
-          issues.push({ type: 'cycle', level: 'error', id, msg: `Phát hiện vòng lặp quan hệ cha–con tại ${id} (${stack.join(' → ')}).` });
-          return;
-        }
-        if (visited.has(id)) return;
-        visiting.add(id);
+      // Phát hiện vòng lặp quan hệ cha-con bằng DFS
+      const state = new Map(); // 0=unvisited, 1=visiting, 2=done
+      const cycles = new Set();
+      const dfs = (id) => {
+        state.set(id, 1);
         for (const kid of (childrenMap.get(id) || [])) {
-          dfsCycle(kid, [...stack, kid]);
+          const st = state.get(kid) || 0;
+          if (st === 1) cycles.add(`${id} -> ${kid}`);
+          else if (st === 0) dfs(kid);
         }
-        visiting.delete(id);
-        visited.add(id);
+        state.set(id, 2);
       };
-      for (const m of members) dfsCycle(m.id, [m.id]);
+      for (const m of members) {
+        if ((state.get(m.id) || 0) === 0) dfs(m.id);
+      }
+      for (const c of cycles) {
+        issues.push({ type: 'Vòng lặp cha–con', severity: 'error', id: c, msg: `Phát hiện chu trình quan hệ: ${c}.` });
+      }
 
       return issues;
     }
 
     function renderAudit() {
       const issues = runAuditChecks();
-      const badge = document.getElementById('auditBadge');
-      badge.textContent = String(issues.length);
+      const errCount = issues.filter(i => i.severity === 'error').length;
+      const warnCount = issues.filter(i => i.severity === 'warn').length;
 
-      const dupCount = issues.filter(i => i.type === 'dup_id').length;
-      const yearCount = issues.filter(i => i.type === 'year').length;
-      const cycleCount = issues.filter(i => i.type === 'cycle').length;
-
+      document.getElementById('auditBadge').textContent = String(issues.length);
       document.getElementById('auditSummary').innerHTML = `
-        <div class="p-3.5 rounded-xl bg-cream-100 border border-cream-300"><div class="text-xs text-wood-600">Tổng cảnh báo</div><div class="text-2xl font-bold text-wood-950">${issues.length}</div></div>
-        <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200"><div class="text-xs text-rose-700">Trùng ID</div><div class="text-2xl font-bold text-rose-900">${dupCount}</div></div>
-        <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200"><div class="text-xs text-amber-700">Năm mất &lt; sinh</div><div class="text-2xl font-bold text-amber-900">${yearCount}</div></div>
-        <div class="p-3.5 rounded-xl bg-purple-50 border border-purple-200"><div class="text-xs text-purple-700">Vòng lặp quan hệ</div><div class="text-2xl font-bold text-purple-900">${cycleCount}</div></div>
+        <div class="p-3.5 rounded-xl bg-cream-100 border border-cream-300"><div class="text-xs text-wood-600">Tổng thành viên</div><div class="text-2xl font-bold text-wood-950">${members.length}</div></div>
+        <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200"><div class="text-xs text-rose-700">Lỗi nghiêm trọng</div><div class="text-2xl font-bold text-rose-800">${errCount}</div></div>
+        <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200"><div class="text-xs text-amber-700">Cảnh báo</div><div class="text-2xl font-bold text-amber-800">${warnCount}</div></div>
+        <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-xs text-emerald-700">Trạng thái</div><div class="text-sm font-bold text-emerald-800 mt-1">${issues.length ? 'Cần rà soát' : 'Sạch lỗi'}</div></div>
       `;
 
       const listEl = document.getElementById('auditList');
       if (!issues.length) {
-        listEl.innerHTML = '<div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm">Dữ liệu sạch — không phát hiện lỗi nào.</div>';
+        listEl.innerHTML = `<div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm">Không phát hiện lỗi dữ liệu nào.</div>`;
         return;
       }
+
       listEl.innerHTML = issues.map(it => `
-        <div class="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200 flex items-center justify-between gap-3 text-sm">
-          <span class="text-rose-950">${escapeHtml(it.msg)}</span>
-          <button onclick="openProfile('${escapeJs(it.id)}')" class="shrink-0 px-3 py-1 rounded-lg bg-white border border-rose-300 text-rose-900 text-xs font-medium">Xem</button>
+        <div class="p-3.5 rounded-xl border flex items-center justify-between gap-3 ${it.severity === 'error' ? 'bg-rose-50/80 border-rose-200' : 'bg-amber-50/80 border-amber-200'}">
+          <div class="text-sm">
+            <span class="font-bold ${it.severity === 'error' ? 'text-rose-800' : 'text-amber-800'}">[${escapeHtml(it.type)}]</span>
+            <span class="text-wood-900 ml-1">${escapeHtml(it.msg)}</span>
+          </div>
+          ${memberMap.has(it.id) ? `<button onclick="openProfile('${escapeJs(it.id)}')" class="shrink-0 px-3 py-1 rounded-lg bg-white border border-cream-300 text-xs font-medium hover:bg-cream-100">Xem</button>` : ''}
         </div>
       `).join('');
     }
 
-    // Nhập / Xuất JSON
+    // Nhập / Xuất Excel & JSON
     function openIoModal() {
-      document.getElementById('jsonTextarea').value = JSON.stringify(members.slice(0, 50), null, 2) +
-        (members.length > 50 ? `\n/* Hiển thị 50/${members.length} bản ghi đầu để nhẹ trình duyệt; dùng nút "Tải file JSON hiện tại" để xuất toàn bộ. */` : '');
+      const preview = {
+        metadata: familyMeta,
+        members: members.slice(0, 50),
+      };
+      document.getElementById('jsonTextarea').value = JSON.stringify(preview, null, 2) +
+        (members.length > 50 ? `\n/* Hiển thị 50/${members.length} bản ghi đầu để nhẹ trình duyệt; dùng nút "Xuất JSON" để xuất toàn bộ kèm metadata. */` : '');
       document.getElementById('ioModal').classList.remove('hidden');
     }
 
-    function downloadJSON(sampleOnly) {
-      const data = sampleOnly ? generateSampleData(500) : members;
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = sampleOnly ? 'gia-pha-mau-500.json' : 'gia-pha-viet-nam.json';
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Đã tải file JSON.');
+    function normalizeHeaderKey(key) {
+      return String(key ?? '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/[^a-z0-9]/g, '');
     }
 
-    function downloadSampleJSON() {
-      downloadJSON(true);
+    function pickExcelValue(rowMap, aliases) {
+      for (const alias of aliases) {
+        const k = normalizeHeaderKey(alias);
+        if (rowMap.has(k) && rowMap.get(k) !== undefined && rowMap.get(k) !== null && String(rowMap.get(k)).trim() !== '') {
+          return String(rowMap.get(k)).trim();
+        }
+      }
+      return '';
     }
 
-    function handleJsonFile(ev) {
+    function handleExcelFile(ev) {
       const file = ev.target.files?.[0];
+      ev.target.value = '';
       if (!file) return;
+      if (typeof XLSX === 'undefined') {
+        showToast('Chưa tải được thư viện SheetJS (XLSX). Vui lòng kiểm tra kết nối mạng.');
+        return;
+      }
+
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = (e) => {
         try {
-          const parsed = JSON.parse(String(reader.result));
-          if (!Array.isArray(parsed)) throw new Error('JSON phải là một mảng thành viên.');
-          members = parsed;
-          currentRootId = members[0]?.id || '';
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheetName = workbook.SheetNames[0];
+          const sheet = workbook.Sheets[firstSheetName];
+          const rawRows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+          if (!rawRows.length) {
+            showToast('File Excel không có dòng dữ liệu nào.');
+            return;
+          }
+
+          const imported = rawRows.map((row, idx) => {
+            const rowMap = new Map();
+            for (const [k, v] of Object.entries(row)) {
+              rowMap.set(normalizeHeaderKey(k), v);
+            }
+
+            const id = pickExcelValue(rowMap, ['id', 'ma id', 'maid', 'ma']) || `P${String(idx + 1).padStart(3, '0')}`;
+            const name = pickExcelValue(rowMap, ['fullname', 'full name', 'name', 'ho ten', 'ho va ten', 'ten']) || `Thành viên ${idx + 1}`;
+            const rawGender = pickExcelValue(rowMap, ['gender', 'gioi tinh', 'gt']).toLowerCase();
+            const gender = (rawGender === 'f' || rawGender.includes('nu') || rawGender.includes('female')) ? 'F' : 'M';
+            const genStr = pickExcelValue(rowMap, ['generation', 'doi', 'doi thu', 'the he']);
+            const birthStr = pickExcelValue(rowMap, ['birthyear', 'birth year', 'nam sinh', 'sinh']);
+            const deathStr = pickExcelValue(rowMap, ['deathyear', 'death year', 'nam mat', 'mat']);
+            const branch = pickExcelValue(rowMap, ['branch', 'chi', 'phai', 'chi/phai', 'chipha']);
+            const fatherId = pickExcelValue(rowMap, ['fatherid', 'father id', 'ma cha', 'id cha', 'cha']);
+            const motherId = pickExcelValue(rowMap, ['motherid', 'mother id', 'ma me', 'id me', 'me']);
+            const spousesRaw = pickExcelValue(rowMap, ['spouseids', 'spouse ids', 'spouses', 'ma vo/chong', 'id vo/chong', 'vo chong', 'phoi ngau']);
+            const notes = pickExcelValue(rowMap, ['notes', 'note', 'ghi chu', 'tieu su']);
+
+            return {
+              id,
+              name,
+              gender,
+              generation: genStr ? Number(genStr) || 1 : 1,
+              branch: branch || 'Chi 1',
+              birthYear: birthStr ? Number(birthStr) || null : null,
+              deathYear: deathStr ? Number(deathStr) || null : null,
+              fatherId,
+              motherId,
+              spouses: spousesRaw ? spousesRaw.split(/[,;]/).map(s => s.trim()).filter(Boolean) : [],
+              notes
+            };
+          });
+
+          members = imported;
+          currentRootId = members[0].id;
           rebuildIndexes();
           saveToStorage();
           populateSelectors();
@@ -1211,7 +1503,98 @@
           collapseToDefault();
           renderAudit();
           closeModal('ioModal');
-          showToast(`Đã nhập ${members.length} thành viên từ file.`);
+          showToast(`Đã nhập thành công ${members.length} thành viên từ Excel.`);
+        } catch (err) {
+          showToast('Lỗi đọc file Excel: ' + err.message);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function membersToExcelRows(list) {
+      return list.map(m => ({
+        'Mã ID': m.id || '',
+        'Họ tên': m.name || '',
+        'Giới tính': m.gender === 'F' ? 'F' : 'M',
+        'Đời': m.generation || 1,
+        'Chi/Phái': m.branch || '',
+        'Năm sinh': m.birthYear || '',
+        'Năm mất': m.deathYear || '',
+        'Mã cha': m.fatherId || '',
+        'Mã mẹ': m.motherId || '',
+        'Mã vợ/chồng': Array.isArray(m.spouses) ? m.spouses.join(', ') : '',
+        'Ghi chú': m.notes || ''
+      }));
+    }
+
+    function downloadExcelTemplate() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Chưa tải được thư viện SheetJS (XLSX).');
+        return;
+      }
+      const ws = XLSX.utils.json_to_sheet(membersToExcelRows(createStarterData()));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'GiaPha');
+      XLSX.writeFile(wb, 'mau-nhap-gia-pha.xlsx');
+      showToast('Đã tải file mẫu Excel (mau-nhap-gia-pha.xlsx).');
+    }
+
+    function exportExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Chưa tải được thư viện SheetJS (XLSX).');
+        return;
+      }
+      const ws = XLSX.utils.json_to_sheet(membersToExcelRows(members));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'GiaPha');
+      XLSX.writeFile(wb, 'gia-pha-viet-nam.xlsx');
+      showToast(`Đã xuất ${members.length} thành viên ra file Excel.`);
+    }
+
+    function downloadJSON() {
+      const payload = { metadata: familyMeta, members };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'gia-pha-viet-nam.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Đã tải file JSON (kèm tên gia phả & biểu tượng).');
+    }
+
+    function parseImportedPayload(parsed) {
+      if (Array.isArray(parsed)) {
+        return { meta: null, list: parsed };
+      }
+      if (parsed && typeof parsed === 'object' && Array.isArray(parsed.members)) {
+        return { meta: parsed.metadata || null, list: parsed.members };
+      }
+      throw new Error('JSON phải là mảng thành viên hoặc đối tượng { metadata, members }.');
+    }
+
+    function handleJsonFile(ev) {
+      const file = ev.target.files?.[0];
+      ev.target.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          const { meta, list } = parseImportedPayload(parsed);
+          if (!list.length) throw new Error('Danh sách thành viên trống.');
+          if (meta) familyMeta = { ...DEFAULT_META, ...meta };
+          members = list;
+          currentRootId = members[0]?.id || '';
+          rebuildIndexes();
+          saveToStorage();
+          applyFamilyMetadata();
+          populateSelectors();
+          renderSidebarList();
+          collapseToDefault();
+          renderAudit();
+          closeModal('ioModal');
+          showToast(`Đã nhập ${members.length} thành viên${meta?.familyName ? ' — ' + meta.familyName : ''}.`);
         } catch (err) {
           showToast('Lỗi đọc JSON: ' + err.message);
         }
@@ -1223,33 +1606,38 @@
       try {
         const raw = document.getElementById('jsonTextarea').value.replace(/\/\*[\s\S]*?\*\//g, '').trim();
         const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed) || !parsed.length) throw new Error('Dữ liệu không hợp lệ.');
-        members = parsed;
+        const { meta, list } = parseImportedPayload(parsed);
+        if (!list.length) throw new Error('Dữ liệu không hợp lệ.');
+        if (meta) familyMeta = { ...DEFAULT_META, ...meta };
+        members = list;
         currentRootId = members[0].id;
         rebuildIndexes();
         saveToStorage();
+        applyFamilyMetadata();
         populateSelectors();
         renderSidebarList();
         collapseToDefault();
         renderAudit();
         closeModal('ioModal');
-        showToast(`Đã nạp ${members.length} thành viên.`);
+        showToast(`Đã nạp ${members.length} thành viên${meta?.familyName ? ' — ' + meta.familyName : ''}.`);
       } catch (err) {
         showToast('JSON không hợp lệ: ' + err.message);
       }
     }
 
-    function restoreSampleData() {
-      members = generateSampleData(500);
+    function resetToSingleStarter() {
+      if (!confirm('Bạn có chắc muốn xóa toàn bộ danh sách hiện tại và đặt lại về 1 thành viên gốc (P001)?')) return;
+      members = createStarterData();
       currentRootId = members[0].id;
       rebuildIndexes();
       saveToStorage();
+      applyFamilyMetadata();
       populateSelectors();
       renderSidebarList();
       collapseToDefault();
       renderAudit();
       closeModal('ioModal');
-      showToast('Đã khôi phục dữ liệu mẫu 500 thành viên.');
+      showToast('Đã đặt lại dữ liệu về 1 thành viên gốc (P001).');
     }
 
     function updateHeaderStats() {
@@ -1257,8 +1645,9 @@
       const branches = new Set(members.map(m => m.branch).filter(Boolean));
       const issues = runAuditChecks();
       document.getElementById('auditBadge').textContent = String(issues.length);
+      const subPrefix = familyMeta.subtitle ? `${familyMeta.subtitle} • ` : '';
       document.getElementById('headerStats').textContent =
-        `${members.length} thành viên • ${gens.size} đời • ${branches.size} chi/phái • Lưu cục bộ (localStorage)`;
+        `${subPrefix}${members.length} thành viên • ${gens.size} đời • ${branches.size} chi/phái • Lưu cục bộ (localStorage)`;
     }
 
     function closeModal(id) {
@@ -1281,11 +1670,29 @@
     window.addEventListener('DOMContentLoaded', () => {
       loadInitialData();
       rebuildIndexes();
+      applyFamilyMetadata();
       populateSelectors();
       renderSidebarList();
       collapseToDefault();
       renderAudit();
       setupPanZoom();
+
+      ['fId', 'fFather', 'fMother', 'fSpouses'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('input', () => {
+          const start = el.selectionStart;
+          const end = el.selectionEnd;
+          const upper = el.value.toUpperCase();
+          if (el.value !== upper) {
+            el.value = upper;
+            el.setSelectionRange(start, end);
+          }
+          if (id === 'fFather' || id === 'fMother') {
+            suggestGenerationFromParents();
+          }
+        });
+      });
 
       ['searchInput', 'filterBranch', 'filterGen', 'filterYear'].forEach(id => {
         document.getElementById(id).addEventListener('input', renderSidebarList);
