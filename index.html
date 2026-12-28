@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gia Phả Việt Nam — Tộc Phả Tương Tác</title>
+  <title>Gia Phả Việt Nam — v15 (Phân quyền 3 chế độ & Duyệt đề xuất)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -166,7 +166,7 @@
           <div class="flex items-center gap-2 min-w-0">
             <h1 id="familyTitle" onclick="openRenameModal()" title="Nhấn để đổi tên gia phả"
                 class="cursor-pointer font-serif text-base sm:text-lg font-bold tracking-wide text-cream-50 hover:text-brass-400 truncate transition flex items-center gap-1.5">
-              <span id="familyTitleText">Gia Phả Việt Nam — Tộc Phả Tương Tác</span>
+              <span id="familyTitleText">Gia Phả Việt Nam — v15 (Phân quyền 3 chế độ & Duyệt đề xuất)</span>
               <span class="text-xs text-brass-400/80 font-sans">✎</span>
             </h1>
             <button onclick="openRenameModal()"
@@ -726,7 +726,7 @@
     let branchInfos = {};
 
     const DEFAULT_META = {
-      familyName: 'Gia Phả Việt Nam — Tộc Phả Tương Tác',
+      familyName: 'Gia Phả Việt Nam — v15 (Phân quyền 3 chế độ & Duyệt đề xuất)',
       subtitle: '',
       emblem: '譜',
     };
@@ -1687,6 +1687,10 @@
       e.preventDefault();
       const mode = document.getElementById('formMode').value;
       const branchVal = document.getElementById('fBranch').value.trim();
+      if (authSession.role === 'viewer') {
+        showToast('Chế độ Người xem chỉ được tra cứu và xem cây gia phả.');
+        return;
+      }
       if (!canEditBranch(branchVal)) {
         showToast('Tài khoản hiện tại không có quyền sửa chi/phái này.');
         return;
@@ -1773,6 +1777,11 @@
         if (idx >= 0) members[idx] = record;
       }
 
+      if (authSession.role === 'member') {
+        submitMemberProposalToCloud(mode, record);
+        return;
+      }
+
       rebuildIndexes();
       saveToStorage();
       populateSelectors();
@@ -1782,6 +1791,39 @@
       appendEditLog(mode === 'add' ? 'Thêm thành viên' : 'Sửa thành viên', `${record.name} (${record.id}) • ${record.branch || 'Chưa rõ chi'}`);
       closeModal('memberModal');
       showToast(`Đã lưu ${record.name} (Đời ${record.generation}) vào localStorage.`);
+    }
+
+    async function submitMemberProposalToCloud(mode, record) {
+      const endpoint = (cloudConfig.url || '').trim();
+      const pin = (authSession.pin || cloudConfig.key || '').trim();
+      if (!endpoint) {
+        showToast('Chưa cấu hình Endpoint URL của Apps Script để gửi đề xuất.');
+        return;
+      }
+      try {
+        showToast('Đang gửi đề xuất chờ Admin duyệt...');
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'submitProposal',
+            pin,
+            type: mode === 'edit' ? 'update' : 'create',
+            submittedBy: authSession.user || 'Thành viên',
+            note: record.notes || '',
+            member: record,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'Gửi đề xuất thất bại.');
+        }
+        appendEditLog('Gửi đề xuất', `${record.name} (${record.id}) • Mã ${data.proposalId}`);
+        closeModal('memberModal');
+        showToast(`Đã gửi đề xuất (${data.proposalId}), chờ Admin duyệt.`);
+      } catch (err) {
+        showToast('Lỗi gửi đề xuất: ' + err.message);
+      }
     }
 
     function runRelationshipBFS() {
@@ -2637,7 +2679,7 @@
     const STORAGE_CLOUD_KEY = 'vietnam_family_tree_v13_cloud';
     const STORAGE_LOGS_KEY = 'vietnam_family_tree_v13_logs';
 
-    let authSession = { user: 'Trưởng tộc', role: 'admin', allowedBranches: [] };
+    let authSession = { user: 'Khách', role: 'viewer', pin: '', allowedBranches: [] };
     let cloudConfig = { url: '', key: '', lastSync: '' };
     let editLogs = [];
 
@@ -2685,60 +2727,242 @@
       return allowed.includes(String(branchName || '').trim().toLowerCase());
     }
 
+    function onP4RoleChange() {
+      const role = document.getElementById('p4RoleSelect')?.value || 'viewer';
+      const wrap = document.getElementById('p4PinWrap');
+      const lbl = document.getElementById('p4PinLabel');
+      if (!wrap || !lbl) return;
+      if (role === 'viewer') {
+        wrap.classList.add('hidden');
+      } else {
+        wrap.classList.remove('hidden');
+        lbl.textContent = role === 'admin' ? 'Mã PIN Quản trị (ADMIN_PIN)' : 'Mã PIN Thành viên (MEMBER_PIN)';
+      }
+    }
+
     function applyRolePermissionsUI() {
-      const roleLabels = { admin: 'Admin', branch_editor: 'Trưởng chi', viewer: 'Chỉ xem' };
+      const role = (authSession.role === 'admin' || authSession.role === 'member') ? authSession.role : 'viewer';
+      authSession.role = role;
+      const roleLabels = { admin: 'Quản trị', member: 'Thành viên', viewer: 'Người xem' };
       const btn = document.getElementById('roleStatusBtn');
-      if (btn) btn.textContent = `👤 ${roleLabels[authSession.role] || 'Admin'}`;
+      if (btn) btn.textContent = `👤 ${roleLabels[role]}`;
       const badge = document.getElementById('p4ActiveRoleBadge');
-      if (badge) badge.textContent = roleLabels[authSession.role] || 'Admin';
+      if (badge) badge.textContent = roleLabels[role];
+
       const addBtn = document.querySelector('button[onclick="openMemberModal(null)"]');
       if (addBtn) {
-        const disabled = authSession.role === 'viewer';
-        addBtn.disabled = disabled;
-        addBtn.classList.toggle('opacity-50', disabled);
-        addBtn.classList.toggle('cursor-not-allowed', disabled);
+        const hideAdd = role === 'viewer';
+        addBtn.classList.toggle('hidden', hideAdd);
       }
+      const ioBtn = document.querySelector('button[onclick="openIoModal()"]');
+      if (ioBtn) ioBtn.classList.toggle('hidden', role !== 'admin');
+      const backupBtn = document.querySelector('button[onclick="exportFullBackupSnapshot()"]');
+      if (backupBtn) backupBtn.classList.toggle('hidden', role !== 'admin');
+
+      document.querySelectorAll('.p4-admin-only').forEach(el => {
+        el.classList.toggle('hidden', role !== 'admin');
+      });
     }
 
     function openOnlineModal(tab = 'account') {
       document.getElementById('p4UserName').value = authSession.user || '';
-      document.getElementById('p4RoleSelect').value = authSession.role || 'admin';
+      document.getElementById('p4RoleSelect').value = authSession.role || 'viewer';
       document.getElementById('p4AllowedBranches').value = (authSession.allowedBranches || []).join(', ');
+      document.getElementById('p4PinInput').value = '';
       document.getElementById('p4CloudUrl').value = cloudConfig.url || '';
       document.getElementById('p4CloudKey').value = cloudConfig.key || '';
       document.getElementById('p4CloudStatus').textContent = cloudConfig.lastSync
         ? `Đồng bộ gần nhất: ${cloudConfig.lastSync}`
         : 'Chưa đồng bộ trực tuyến.';
+      onP4RoleChange();
+      if (authSession.role !== 'admin' && tab !== 'account' && tab !== 'share') tab = 'account';
       switchOnlineTab(tab);
       document.getElementById('onlineModal').classList.remove('hidden');
     }
 
     function switchOnlineTab(tab) {
-      const tabs = ['account', 'cloud', 'logs', 'share'];
+      const tabs = ['account', 'cloud', 'queue', 'logs', 'share'];
       for (const t of tabs) {
         document.getElementById('p4Panel' + t[0].toUpperCase() + t.slice(1))?.classList.toggle('hidden', t !== tab);
         const btn = document.getElementById('p4Tab' + t[0].toUpperCase() + t.slice(1));
         if (btn) {
-          btn.className = t === tab
+          const isAdminOnly = btn.classList.contains('p4-admin-only');
+          btn.className = (isAdminOnly ? 'p4-admin-only ' : '') + (t === tab
             ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-wood-900 text-brass-400'
-            : 'px-3 py-1.5 rounded-lg text-xs font-medium text-wood-800 hover:bg-cream-200';
+            : 'px-3 py-1.5 rounded-lg text-xs font-medium text-wood-800 hover:bg-cream-200');
         }
       }
-      if (tab === 'logs') renderAuditLogs();
+      applyRolePermissionsUI();
+      if (tab === 'queue') loadCloudProposals();
+      if (tab === 'logs') { renderAuditLogs(); loadCloudBackups(); }
       if (tab === 'share') refreshShareQr();
     }
 
-    function saveAuthSession() {
-      authSession = {
-        user: document.getElementById('p4UserName').value.trim() || 'Thành viên',
-        role: document.getElementById('p4RoleSelect').value || 'admin',
-        allowedBranches: document.getElementById('p4AllowedBranches').value
-          .split(',').map(s => s.trim()).filter(Boolean),
-      };
+    async function saveAuthSession() {
+      const user = document.getElementById('p4UserName').value.trim() || 'Thành viên';
+      const role = document.getElementById('p4RoleSelect').value || 'viewer';
+      const pin = document.getElementById('p4PinInput').value.trim();
+      const allowedBranches = document.getElementById('p4AllowedBranches').value
+        .split(',').map(s => s.trim()).filter(Boolean);
+
+      if (role === 'viewer') {
+        authSession = { user, role: 'viewer', pin: '', allowedBranches };
+        try { localStorage.setItem(STORAGE_AUTH_KEY, JSON.stringify(authSession)); } catch (_) {}
+        applyRolePermissionsUI();
+        showToast('Đã chuyển sang chế độ Người xem.');
+        return;
+      }
+
+      const endpoint = (cloudConfig.url || '').trim();
+      if (endpoint) {
+        try {
+          const action = role === 'admin' ? 'verifyAdmin' : 'verifyMember';
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action, pin }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) {
+            showToast(data.error || 'Mã PIN không đúng.');
+            return;
+          }
+          const verifiedRole = data.role || role;
+          authSession = { user, role: verifiedRole, pin, allowedBranches };
+          if (verifiedRole === 'admin') {
+            cloudConfig.key = pin;
+            try { localStorage.setItem(STORAGE_CLOUD_KEY, JSON.stringify(cloudConfig)); } catch (_) {}
+          }
+        } catch (err) {
+          showToast('Không xác thực được PIN với máy chủ: ' + err.message);
+          return;
+        }
+      } else {
+        authSession = { user, role, pin, allowedBranches };
+      }
+
       try { localStorage.setItem(STORAGE_AUTH_KEY, JSON.stringify(authSession)); } catch (_) {}
       applyRolePermissionsUI();
       appendEditLog('Phân quyền', `Đặt vai trò ${authSession.role} cho ${authSession.user}`);
-      showToast('Đã cập nhật tài khoản & phân quyền.');
+      showToast(`Đã áp dụng chế độ ${authSession.role === 'admin' ? 'Quản trị' : 'Thành viên'}.`);
+    }
+
+    async function loadCloudProposals() {
+      const box = document.getElementById('p4ProposalsList');
+      if (!box) return;
+      const endpoint = (cloudConfig.url || '').trim();
+      const pin = (authSession.pin || cloudConfig.key || '').trim();
+      if (!endpoint || authSession.role !== 'admin') {
+        box.innerHTML = '<div class="text-xs text-wood-600 p-3 rounded-xl bg-white border border-cream-300">Cần chế độ Quản trị và Endpoint URL để tải hàng chờ.</div>';
+        return;
+      }
+      box.innerHTML = '<div class="text-xs text-wood-600 p-3">Đang tải hàng chờ duyệt...</div>';
+      try {
+        const res = await fetch(`${endpoint}?action=proposals&pin=${encodeURIComponent(pin)}`, { cache: 'no-store' });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Không tải được hàng chờ.');
+        const list = Array.isArray(data.proposals) ? data.proposals : [];
+        if (!list.length) {
+          box.innerHTML = '<div class="text-xs text-wood-600 p-3 rounded-xl bg-white border border-cream-300">Chưa có đề xuất nào trong hàng chờ.</div>';
+          return;
+        }
+        box.innerHTML = list.map(p => `
+          <div class="p-3 rounded-xl bg-white border border-cream-300 text-xs flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-wood-950">${escapeHtml(p.id)} • ${escapeHtml(p.type === 'update' ? 'Sửa' : 'Thêm')} • ${escapeHtml(p.member?.name || '')} (${escapeHtml(p.member?.id || '')})</div>
+              <div class="text-wood-600">Người gửi: ${escapeHtml(p.submittedBy || '')} • Trạng thái: <strong>${escapeHtml(p.status || '')}</strong></div>
+              ${p.note ? `<div class="text-wood-700 mt-0.5">Ghi chú: ${escapeHtml(p.note)}</div>` : ''}
+            </div>
+            ${p.status === 'pending' ? `
+              <div class="flex gap-1.5">
+                <button onclick="reviewCloudProposal('${escapeJs(p.id)}', 'approveProposal')" class="px-3 py-1 rounded-lg bg-emerald-700 text-white font-semibold">Duyệt</button>
+                <button onclick="reviewCloudProposal('${escapeJs(p.id)}', 'rejectProposal')" class="px-3 py-1 rounded-lg bg-rose-700 text-white font-semibold">Từ chối</button>
+              </div>
+            ` : ''}
+          </div>
+        `).join('');
+      } catch (err) {
+        box.innerHTML = `<div class="text-xs text-rose-700 p-3 rounded-xl bg-rose-50 border border-rose-200">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    async function reviewCloudProposal(proposalId, action) {
+      const endpoint = (cloudConfig.url || '').trim();
+      const pin = (authSession.pin || cloudConfig.key || '').trim();
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action, pin, actor: authSession.user || 'Admin', proposalId }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Thao tác thất bại.');
+        if (data.data && Array.isArray(data.data.members)) {
+          members = data.data.members;
+          rebuildIndexes();
+          saveToStorage();
+          populateSelectors();
+          renderSidebarList();
+          renderTree();
+        }
+        showToast(action === 'approveProposal' ? 'Đã duyệt đề xuất và cập nhật cây.' : 'Đã từ chối đề xuất.');
+        loadCloudProposals();
+      } catch (err) {
+        showToast('Lỗi duyệt đề xuất: ' + err.message);
+      }
+    }
+
+    async function loadCloudBackups() {
+      const box = document.getElementById('p4BackupsList');
+      if (!box) return;
+      const endpoint = (cloudConfig.url || '').trim();
+      const pin = (authSession.pin || cloudConfig.key || '').trim();
+      if (!endpoint || authSession.role !== 'admin') return;
+      try {
+        const res = await fetch(`${endpoint}?action=backups&pin=${encodeURIComponent(pin)}`, { cache: 'no-store' });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Không tải được danh sách bản sao.');
+        const list = Array.isArray(data.backups) ? data.backups : [];
+        if (!list.length) {
+          box.innerHTML = '<div class="text-wood-500">Chưa có bản sao lưu nào trong thư mục backups/.</div>';
+          return;
+        }
+        box.innerHTML = list.map(b => `
+          <div class="p-2 rounded-lg bg-cream-50 border border-cream-300 flex items-center justify-between gap-2">
+            <div class="truncate"><strong>${escapeHtml(b.fileName)}</strong> <span class="text-wood-500">(${escapeHtml(b.createdAt || '')})</span></div>
+            <button onclick="restoreCloudBackup('${escapeJs(b.fileName)}')" class="shrink-0 px-2.5 py-1 rounded bg-wood-900 text-brass-400 font-semibold">Khôi phục</button>
+          </div>
+        `).join('');
+      } catch (err) {
+        box.innerHTML = `<div class="text-rose-700">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    async function restoreCloudBackup(fileName) {
+      if (!confirm(`Khôi phục dữ liệu từ bản sao ${fileName}?`)) return;
+      const endpoint = (cloudConfig.url || '').trim();
+      const pin = (authSession.pin || cloudConfig.key || '').trim();
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'restoreBackup', pin, actor: authSession.user || 'Admin', fileName }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Khôi phục thất bại.');
+        if (data.data && Array.isArray(data.data.members)) {
+          members = data.data.members;
+          rebuildIndexes();
+          saveToStorage();
+          populateSelectors();
+          renderSidebarList();
+          renderTree();
+        }
+        showToast('Đã khôi phục dữ liệu từ bản sao lưu.');
+        loadCloudBackups();
+      } catch (err) {
+        showToast('Lỗi khôi phục: ' + err.message);
+      }
     }
 
     function saveCloudConfig() {
@@ -2752,7 +2976,7 @@
       saveCloudConfig();
       if (!cloudConfig.url) { showToast('Vui lòng nhập Endpoint URL.'); return; }
       try {
-        const snapshot = { version: 'v14', metadata: familyMeta, currentRootId, branchInfos, members };
+        const snapshot = { version: 'v15', metadata: familyMeta, currentRootId, branchInfos, members };
         const res = await fetch(cloudConfig.url, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -2861,7 +3085,7 @@
     function exportFullBackupSnapshot() {
       const snapshot = {
         exportedAt: new Date().toISOString(),
-        version: 'v13',
+        version: 'v15',
         metadata: familyMeta,
         currentRootId,
         branchInfos,
@@ -3225,9 +3449,10 @@
 
       <div class="px-5 pt-3 bg-cream-100 border-b border-cream-300 flex flex-wrap gap-1.5 shrink-0">
         <button id="p4TabAccount" onclick="switchOnlineTab('account')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-wood-900 text-brass-400">Tài khoản & Phân quyền</button>
-        <button id="p4TabCloud" onclick="switchOnlineTab('cloud')" class="px-3 py-1.5 rounded-lg text-xs font-medium text-wood-800 hover:bg-cream-200">Lưu trữ trực tuyến</button>
-        <button id="p4TabLogs" onclick="switchOnlineTab('logs')" class="px-3 py-1.5 rounded-lg text-xs font-medium text-wood-800 hover:bg-cream-200">Nhật ký chỉnh sửa</button>
-        <button id="p4TabShare" onclick="switchOnlineTab('share')" class="px-3 py-1.5 rounded-lg text-xs font-medium text-wood-800 hover:bg-cream-200">Chia sẻ & Mã QR</button>
+        <button id="p4TabCloud" onclick="switchOnlineTab('cloud')" class="p4-admin-only px-3 py-1.5 rounded-lg text-xs font-medium text-wood-800 hover:bg-cream-200">Lưu trữ trực tuyến</button>
+        <button id="p4TabQueue" onclick="switchOnlineTab('queue')" class="p4-admin-only px-3 py-1.5 rounded-lg text-xs font-medium text-wood-800 hover:bg-cream-200">Hàng chờ duyệt</button>
+        <button id="p4TabLogs" onclick="switchOnlineTab('logs')" class="p4-admin-only px-3 py-1.5 rounded-lg text-xs font-medium text-wood-800 hover:bg-cream-200">Nhật ký &amp; Khôi phục</button>
+        <button id="p4TabShare" onclick="switchOnlineTab('share')" class="px-3 py-1.5 rounded-lg text-xs font-medium text-wood-800 hover:bg-cream-200">Chia sẻ &amp; Mã QR</button>
       </div>
 
       <div class="p-5 overflow-y-auto custom-scroll space-y-4 text-sm flex-1">
@@ -3245,15 +3470,24 @@
               </div>
               <div>
                 <label class="block text-xs font-semibold text-wood-700 mb-1">Vai trò</label>
-                <select id="p4RoleSelect" class="w-full px-3 py-2 rounded-lg bg-cream-50 border border-cream-300 text-xs">
-                  <option value="admin">Quản trị (Admin — toàn quyền)</option>
-                  <option value="branch_editor">Trưởng chi (Sửa theo chi/phái)</option>
-                  <option value="viewer">Con cháu (Chỉ xem)</option>
+                <select id="p4RoleSelect" onchange="onP4RoleChange()" class="w-full px-3 py-2 rounded-lg bg-cream-50 border border-cream-300 text-xs">
+                  <option value="viewer">Người xem (Chỉ xem &amp; tra cứu)</option>
+                  <option value="member">Thành viên (Thêm/sửa đề xuất &amp; in)</option>
+                  <option value="admin">Quản trị (Admin — toàn quyền, xuất, tải, khôi phục)</option>
                 </select>
               </div>
               <div>
                 <label class="block text-xs font-semibold text-wood-700 mb-1">Chi/Phái được phép sửa</label>
                 <input id="p4AllowedBranches" class="w-full px-3 py-2 rounded-lg bg-cream-50 border border-cream-300 text-xs" placeholder="VD: Chi 1, Chi 2" />
+              </div>
+            </div>
+            <div id="p4PinWrap" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div>
+                <label id="p4PinLabel" class="block text-xs font-semibold text-wood-700 mb-1">Mã PIN xác thực</label>
+                <input id="p4PinInput" type="password" autocomplete="off" class="w-full px-3 py-2 rounded-lg bg-cream-50 border border-cream-300 text-xs" placeholder="Nhập mã PIN..." />
+              </div>
+              <div class="flex items-end text-[11px] text-wood-600">
+                Xác thực trực tiếp với Apps Script (nếu chưa cấu hình Endpoint, có thể tạm mở khóa cục bộ khi cần).
               </div>
             </div>
             <div class="flex justify-end gap-2">
@@ -3290,13 +3524,29 @@
           </div>
         </div>
 
-        <!-- Tab 3: Nhật ký chỉnh sửa -->
-        <div id="p4PanelLogs" class="hidden space-y-3">
+        <!-- Tab Hàng chờ duyệt (Admin) -->
+        <div id="p4PanelQueue" class="hidden space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-semibold text-wood-700">Đề xuất thêm / sửa từ Thành viên (proposals.json)</div>
+            <button onclick="loadCloudProposals()" class="px-3 py-1.5 rounded-lg bg-wood-900 text-brass-400 text-xs font-semibold">Làm mới hàng chờ</button>
+          </div>
+          <div id="p4ProposalsList" class="space-y-2 max-h-80 overflow-y-auto custom-scroll"></div>
+        </div>
+
+        <!-- Tab 3: Nhật ký chỉnh sửa & Khôi phục bản sao -->
+        <div id="p4PanelLogs" class="hidden space-y-4">
+          <div class="p-3.5 rounded-xl bg-white border border-cream-300 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-bold text-wood-950">Bản sao lưu trên Drive (backups/) — Khôi phục lịch sử</div>
+              <button onclick="loadCloudBackups()" class="px-3 py-1 rounded-lg bg-cream-200 hover:bg-cream-300 text-wood-900 text-xs font-semibold">Tải danh sách</button>
+            </div>
+            <div id="p4BackupsList" class="space-y-1.5 max-h-48 overflow-y-auto custom-scroll text-xs text-wood-600">Chưa tải danh sách bản sao.</div>
+          </div>
           <div class="flex items-center justify-between">
-            <div class="text-xs font-semibold text-wood-700">Lịch sử thao tác gần đây (lưu cục bộ & kèm bản sao lưu)</div>
+            <div class="text-xs font-semibold text-wood-700">Lịch sử thao tác gần đây (cục bộ &amp; Drive)</div>
             <button onclick="clearAuditLogs()" class="px-3 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-900 text-xs font-medium">Xóa nhật ký</button>
           </div>
-          <div id="p4AuditLogList" class="space-y-2 max-h-72 overflow-y-auto custom-scroll"></div>
+          <div id="p4AuditLogList" class="space-y-2 max-h-60 overflow-y-auto custom-scroll"></div>
         </div>
 
         <!-- Tab 4: Chia sẻ & Mã QR -->
