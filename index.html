@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gia Phả Việt Nam — v21.1 (Hoàn thiện đồng bộ, đổi ID an toàn & xóa thành viên)</title>
+  <title>Gia Phả Việt Nam — v22 (Modal xác nhận không sandbox, Xóa cache & Tải lại Drive)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -167,7 +167,7 @@
           <div class="flex items-center gap-2 min-w-0">
             <h1 id="familyTitle" onclick="openRenameModal()" title="Nhấn để đổi tên gia phả"
                 class="cursor-pointer font-serif text-base sm:text-lg font-bold tracking-wide text-cream-50 hover:text-brass-400 truncate transition flex items-center gap-1.5">
-              <span id="familyTitleText">Gia Phả Việt Nam — v21 (Hoàn thiện đồng bộ, đổi ID an toàn & xóa thành viên)</span>
+              <span id="familyTitleText">Gia Phả Việt Nam — v22 (Modal xác nhận không sandbox, Xóa cache & Tải lại Drive)</span>
               <span class="text-xs text-brass-400/80 font-sans">✎</span>
             </h1>
             <button onclick="openRenameModal()"
@@ -747,8 +747,8 @@
     let branchInfos = {};
 
     const DEFAULT_META = {
-      familyName: 'Gia Phả Việt Nam — v21 (Hoàn thiện đồng bộ, đổi ID an toàn & xóa thành viên)',
-      subtitle: '',
+      familyName: 'Gia Phả Việt Nam — v22 (Tộc Phả Tương Tác)',
+      subtitle: 'Hỗ trợ iframe Google Sites • Xóa cache & Tải lại Drive',
       emblem: '譜',
     };
 
@@ -758,98 +758,102 @@
     let members = [];
     let memberMap = new Map();
     let childrenMap = new Map();
+    let currentRootId = 'P0001';
     let expandedIds = new Set();
-    let currentRootId = null;
     let activeTab = 'tree';
-    let pendingRelationPreset = null;
     let currentProfileId = null;
-
+    let pendingRelationPreset = null;
     let viewState = { scale: 1, x: 0, y: 0, dragging: false, startX: 0, startY: 0 };
 
     function createStarterData() {
       return [
         {
           id: 'P0001',
-          name: 'Cụ Tổ (Sửa tên tại đây)',
+          name: 'Cụ Tổ Khai Sáng',
           gender: 'M',
           generation: 1,
           branch: 'Chi 1',
-          birthYear: 1900,
-          deathYear: null,
+          birthYear: 1850,
+          deathYear: 1925,
           fatherId: '',
           motherId: '',
+          parentageType: 'biological',
           spouses: [],
           avatar: '',
-          notes: 'Nhấn Sửa để cập nhật thông tin cụ tổ hoặc nhập file Excel/JSON để nạp dữ liệu dòng họ.'
-        }
+          notes: 'Thành viên gốc khởi tạo của gia phả. Hãy nhập dữ liệu từ Excel/JSON hoặc đồng bộ từ Drive.',
+        },
       ];
+    }
+
+    function detectCycleEdges() {
+      const cycles = new Set();
+      const state = new Map(); // 0=unvisited, 1=visiting, 2=visited
+      const stack = [];
+      const dfs = (id) => {
+        state.set(id, 1);
+        stack.push(id);
+        for (const kid of (childrenMap.get(id) || [])) {
+          const st = state.get(kid) || 0;
+          if (st === 1) {
+            cycles.add(`${id}->${kid}`);
+          } else if (st === 0) {
+            dfs(kid);
+          }
+        }
+        stack.pop();
+        state.set(id, 2);
+      };
+      for (const m of members) {
+        if ((state.get(m.id) || 0) === 0) dfs(m.id);
+      }
+      return cycles;
     }
 
     function rebuildIndexes() {
       memberMap = new Map();
       childrenMap = new Map();
       for (const m of members) {
-        if (!memberMap.has(m.id)) memberMap.set(m.id, m);
-        for (const pid of [m.fatherId, m.motherId]) {
-          if (!pid) continue;
-          if (!childrenMap.has(pid)) childrenMap.set(pid, []);
-          if (!childrenMap.get(pid).includes(m.id)) childrenMap.get(pid).push(m.id);
-        }
+        m.id = String(m.id || '').trim().toUpperCase();
+        m.fatherId = String(m.fatherId || '').trim().toUpperCase();
+        m.motherId = String(m.motherId || '').trim().toUpperCase();
+        m.spouses = Array.isArray(m.spouses)
+          ? [...new Set(m.spouses.map(s => String(s || '').trim().toUpperCase()).filter(Boolean))]
+          : [];
+        if (m.id) memberMap.set(m.id, m);
       }
-      const orderMap = new Map(members.map((m, i) => [m.id, i]));
-      for (const [, arr] of childrenMap.entries()) {
-        arr.sort((a, b) => (orderMap.get(a) ?? 0) - (orderMap.get(b) ?? 0));
-      }
-      recalculateGenerations();
-    }
-
-    function detectCycleEdges() {
-      const state = new Map(); // 0=unvisited, 1=visiting, 2=visited
-      const cycleEdges = new Set();
-      const dfs = (id) => {
-        state.set(id, 1);
-        for (const kidId of (childrenMap.get(id) || [])) {
-          const st = state.get(kidId) || 0;
-          if (st === 1) {
-            cycleEdges.add(`${id}->${kidId}`);
-          } else if (st === 0) {
-            dfs(kidId);
-          }
-        }
-        state.set(id, 2);
-      };
       for (const m of members) {
-        if ((state.get(m.id) || 0) === 0) dfs(m.id);
+        if (m.fatherId && memberMap.has(m.fatherId)) {
+          if (!childrenMap.has(m.fatherId)) childrenMap.set(m.fatherId, []);
+          if (!childrenMap.get(m.fatherId).includes(m.id)) childrenMap.get(m.fatherId).push(m.id);
+        }
+        if (m.motherId && memberMap.has(m.motherId)) {
+          if (!childrenMap.has(m.motherId)) childrenMap.set(m.motherId, []);
+          if (!childrenMap.get(m.motherId).includes(m.id)) childrenMap.get(m.motherId).push(m.id);
+        }
       }
-      return cycleEdges;
+      computeGenerationsBFS();
     }
 
-    function recalculateGenerations() {
-      if (!members.length) return;
+    function computeGenerationsBFS() {
       const cycleEdges = detectCycleEdges();
-      const roots = [];
-      if (currentRootId && memberMap.has(currentRootId)) roots.push(currentRootId);
-      for (const m of members) {
-        const hasParent = (m.fatherId && memberMap.has(m.fatherId)) || (m.motherId && memberMap.has(m.motherId));
-        if (!hasParent && !roots.includes(m.id)) roots.push(m.id);
-      }
-
       const computedGen = new Map();
-      const visits = new Map();
-      const MAX_VISITS_PER_NODE = Math.max(8, members.length * 2);
-      const MAX_GEN = Math.max(50, members.length + 10);
       const queue = [];
+      const visits = new Map();
+      const MAX_STEPS = 20000;
+      const MAX_VISITS_PER_NODE = 6;
+      const MAX_GEN = 30;
+      let steps = 0;
 
-      for (const rid of roots) {
-        const person = memberMap.get(rid);
-        const baseGen = Math.min(MAX_GEN, Number(person?.generation) > 0 ? Number(person.generation) : 1);
-        computedGen.set(rid, baseGen);
-        queue.push({ id: rid, gen: baseGen });
+      const roots = members.filter(m => !m.fatherId && !m.motherId);
+      const seedList = roots.length ? roots : members.slice(0, 1);
+      for (const r of seedList) {
+        const g = Number(r.generation) || 1;
+        computedGen.set(r.id, g);
+        queue.push({ id: r.id, gen: g });
       }
 
-      let steps = 0;
-      const MAX_STEPS = Math.max(200, members.length * members.length + 500);
-      while (queue.length && steps++ < MAX_STEPS) {
+      while (queue.length && steps < MAX_STEPS) {
+        steps++;
         const { id, gen } = queue.shift();
         const vCount = (visits.get(id) || 0) + 1;
         visits.set(id, vCount);
@@ -2457,7 +2461,7 @@
     }
 
     function resetToSingleStarter() {
-      if (!confirm('Bạn có chắc muốn xóa toàn bộ danh sách hiện tại và đặt lại về 1 thành viên gốc (P0001)?')) return;
+      confirmDialog('Bạn có chắc muốn xóa toàn bộ danh sách hiện tại và đặt lại về 1 thành viên gốc (P0001)?', 'Đặt lại dữ liệu', 'Đặt lại', true).then(ok => { if (!ok) return;
       members = createStarterData();
       currentRootId = members[0].id;
       rebuildIndexes();
@@ -2469,6 +2473,7 @@
       renderAudit();
       closeModal('ioModal');
       showToast('Đã đặt lại dữ liệu về 1 thành viên gốc (P0001).');
+      });
     }
 
     function updateHeaderStats() {
@@ -2838,6 +2843,24 @@
       </form>
     </div>
   </div>
+
+  <!-- Modal xác nhận tùy chỉnh (v22 — thay thế confirm() để chạy mượt trong iframe Google Sites sandbox) -->
+  <div id="confirmModal" class="fixed inset-0 z-[70] hidden bg-wood-950/65 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeOnBackdrop(event, 'confirmModal')">
+    <div class="bg-cream-50 border border-brass-400/60 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+      <div class="bg-wood-900 text-cream-50 px-5 py-3.5 flex items-center justify-between border-b border-brass-400/40">
+        <h3 id="confirmModalTitle" class="font-serif text-lg font-bold">Xác nhận thao tác</h3>
+        <button type="button" onclick="resolveConfirmModal(false)" class="text-cream-200 hover:text-white text-xl leading-none px-2">✕</button>
+      </div>
+      <div class="p-5 space-y-4 text-sm">
+        <p id="confirmModalMessage" class="text-wood-800 leading-relaxed whitespace-pre-line"></p>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" id="confirmCancelBtn" onclick="resolveConfirmModal(false)" class="px-4 py-2 rounded-lg bg-cream-200 hover:bg-cream-300 text-wood-900 text-xs font-medium">Hủy</button>
+          <button type="button" id="confirmOkBtn" onclick="resolveConfirmModal(true)" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">Xác nhận</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
 </body></html>
       `;
 
@@ -3130,7 +3153,8 @@
     }
 
     async function restoreCloudBackup(fileName) {
-      if (!confirm(`Khôi phục dữ liệu từ bản sao ${fileName}?`)) return;
+      const ok = await confirmDialog(`Khôi phục dữ liệu từ bản sao ${fileName}?`, 'Khôi phục bản sao', 'Khôi phục', false);
+      if (!ok) return;
       const endpoint = (cloudConfig.url || '').trim();
       const pin = (authSession.pin || cloudConfig.key || '').trim();
       try {
@@ -3164,6 +3188,53 @@
     }
 
 
+
+    let _confirmResolver = null;
+    function confirmDialog(message, title = 'Xác nhận thao tác', okText = 'Xác nhận', danger = true) {
+      return new Promise((resolve) => {
+        _confirmResolver = resolve;
+        const modal = document.getElementById('confirmModal');
+        const titleEl = document.getElementById('confirmModalTitle');
+        const msgEl = document.getElementById('confirmModalMessage');
+        const okBtn = document.getElementById('confirmOkBtn');
+        if (!modal || !titleEl || !msgEl || !okBtn) {
+          resolve(true);
+          return;
+        }
+        titleEl.textContent = title;
+        msgEl.textContent = message;
+        okBtn.textContent = okText;
+        okBtn.className = danger
+          ? 'px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold'
+          : 'px-4 py-2 rounded-lg bg-wood-900 hover:bg-wood-800 text-brass-400 text-xs font-semibold border border-brass-400/50';
+        modal.classList.remove('hidden');
+      });
+    }
+
+    function resolveConfirmModal(result) {
+      const modal = document.getElementById('confirmModal');
+      if (modal) modal.classList.add('hidden');
+      if (_confirmResolver) {
+        const fn = _confirmResolver;
+        _confirmResolver = null;
+        fn(Boolean(result));
+      }
+    }
+
+    async function clearLocalCacheAndPullCloud() {
+      const ok = await confirmDialog(
+        'Xóa cache cục bộ của gia phả (localStorage) và tải lại bản mới nhất từ Drive/Apps Script?',
+        'Xóa cache & Tải lại',
+        'Xóa & Tải lại',
+        false
+      );
+      if (!ok) return;
+      [STORAGE_KEY, STORAGE_ROOT_KEY, STORAGE_META_KEY, STORAGE_BRANCHES_KEY, STORAGE_LOGS_KEY].forEach(k => {
+        try { localStorage.removeItem(k); } catch (_) {}
+      });
+      await pullCloudSnapshot();
+    }
+
     async function deleteMemberSafe(id) {
       const p = memberMap.get(id);
       if (!p) return;
@@ -3180,7 +3251,8 @@
         showToast(`Không thể xóa ${p.name} vì đang có ${kids.length} con.`);
         return;
       }
-      if (!confirm(`Xác nhận xóa thành viên "${p.name}" (${p.id})?`)) return;
+      const ok = await confirmDialog(`Xác nhận xóa thành viên "${p.name}" (${p.id})?`, 'Xóa thành viên', 'Xóa', true);
+      if (!ok) return;
 
       if (authSession.role === 'member') {
         const endpoint = (cloudConfig.url || '').trim();
@@ -3254,7 +3326,7 @@
       saveCloudConfig();
       if (!cloudConfig.url) { showToast('Vui lòng nhập Endpoint URL.'); return; }
       try {
-        const snapshot = { version: 'v21', metadata: familyMeta, currentRootId, branchInfos, members };
+        const snapshot = { version: 'v22', metadata: familyMeta, currentRootId, branchInfos, members };
         const res = await fetch(cloudConfig.url, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -3368,7 +3440,7 @@
     function exportFullBackupSnapshot() {
       const snapshot = {
         exportedAt: new Date().toISOString(),
-        version: 'v21',
+        version: 'v22',
         metadata: familyMeta,
         currentRootId,
         branchInfos,
@@ -3659,7 +3731,7 @@
         showToast(`Chi "${name}" còn ${count} thành viên, không thể xóa.`);
         return;
       }
-      if (!confirm(`Xóa chi rỗng "${name}" khỏi danh sách?`)) return;
+      confirmDialog(`Xóa chi rỗng "${name}" khỏi danh sách?`, 'Xóa chi rỗng', 'Xóa', true).then(ok => { if (!ok) return;
       delete branchInfos[name];
       saveToStorage();
       appendEditLog('Xóa chi rỗng', name);
@@ -3667,6 +3739,7 @@
       renderCurrentMonthEvents();
       renderMemorialAndStats();
       showToast(`Đã xóa chi "${name}".`);
+      });
     }
 
     function editBranchInfo(name) {
@@ -3722,8 +3795,15 @@
         } else if (mode === 'edit' && origId) {
           usedIds.delete(origId);
           const candidateId = generateGenRandomId(genVal, usedIds);
-          if (candidateId !== curId && confirm(`Đổi Đời thứ sang ${genVal}. Bạn có muốn tự động cập nhật mã ID từ ${curId} thành ${candidateId} và đồng bộ các liên kết không?`)) {
-            document.getElementById('fId').value = candidateId;
+          if (candidateId !== curId) {
+            confirmDialog(
+              `Đổi Đời thứ sang ${genVal}. Bạn có muốn tự động cập nhật mã ID từ ${curId} thành ${candidateId} và đồng bộ các liên kết không?`,
+              'Đổi mã ID theo Đời',
+              'Cập nhật ID',
+              false
+            ).then(ok => {
+              if (ok) document.getElementById('fId').value = candidateId;
+            });
           }
         }
         populateParentDatalists(genVal, mode === 'edit' ? origId : '');
@@ -3874,6 +3954,7 @@
               <button onclick="saveCloudConfig()" class="px-3.5 py-2 rounded-lg bg-cream-200 hover:bg-cream-300 text-wood-900 text-xs font-semibold">Lưu cấu hình</button>
               <button onclick="pushCloudSnapshot()" class="px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">Đẩy dữ liệu lên (PUT/POST)</button>
               <button onclick="pullCloudSnapshot()" class="px-3.5 py-2 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold">Tải dữ liệu về (GET)</button>
+              <button onclick="clearLocalCacheAndPullCloud()" class="px-3.5 py-2 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-semibold">Xóa cache &amp; Tải lại từ Drive</button>
             </div>
             <div id="p4CloudStatus" class="text-xs text-wood-600">Chưa đồng bộ trực tuyến.</div>
           </div>
