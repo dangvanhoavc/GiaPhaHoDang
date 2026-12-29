@@ -841,6 +841,20 @@
           if (!childrenMap.get(m.motherId).includes(m.id)) childrenMap.get(m.motherId).push(m.id);
         }
       }
+      const memberOrderIndex = new Map(members.map((m, i) => [m.id, i]));
+      for (const [, kidIds] of childrenMap.entries()) {
+        kidIds.sort((a, b) => {
+          const ma = memberMap.get(a);
+          const mb = memberMap.get(b);
+          const oa = Number(ma?.birthOrder) || 9999;
+          const ob = Number(mb?.birthOrder) || 9999;
+          if (oa !== ob) return oa - ob;
+          const ya = Number(ma?.birthYear) || 9999;
+          const yb = Number(mb?.birthYear) || 9999;
+          if (ya !== yb) return ya - yb;
+          return (memberOrderIndex.get(a) ?? 0) - (memberOrderIndex.get(b) ?? 0);
+        });
+      }
       computeGenerationsBFS();
     }
 
@@ -1214,7 +1228,7 @@
                     <div class="flex items-center justify-between gap-2 text-[10px] text-wood-600">
                       <span class="flex items-center gap-1 font-semibold text-wood-800">
                         <span class="w-2 h-2 rounded-full ${genderDot}"></span>
-                        Đời ${person.generation || depth}
+                        Đời ${person.generation || depth}${person.birthOrder ? ` • T${person.birthOrder}` : ''}
                       </span>
                       <span class="font-mono text-wood-500">${escapeHtml(person.id)}</span>
                     </div>
