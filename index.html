@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gia Phả Họ Đặng</title>
+  <title>Gia Phả Việt Nam — v18 (Tự sinh ID Phối ngẫu & Tùy chọn để trống)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -166,7 +166,7 @@
           <div class="flex items-center gap-2 min-w-0">
             <h1 id="familyTitle" onclick="openRenameModal()" title="Nhấn để đổi tên gia phả"
                 class="cursor-pointer font-serif text-base sm:text-lg font-bold tracking-wide text-cream-50 hover:text-brass-400 truncate transition flex items-center gap-1.5">
-              <span id="familyTitleText">Gia Phả Việt Nam — v16 (Modal Chi/Phái, Xóa chi rỗng & Đồng bộ Chi)</span>
+              <span id="familyTitleText">Gia Phả Việt Nam — v18 (Tự sinh ID Phối ngẫu & Tùy chọn để trống)</span>
               <span class="text-xs text-brass-400/80 font-sans">✎</span>
             </h1>
             <button onclick="openRenameModal()"
@@ -525,11 +525,13 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">ID Cha</label>
-            <input id="fFather" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300 uppercase" placeholder="P001" />
+            <input id="fFather" list="fatherOptions" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300 uppercase" placeholder="Chọn hoặc nhập ID cha..." />
+            <datalist id="fatherOptions"></datalist>
           </div>
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">ID Mẹ</label>
-            <input id="fMother" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300 uppercase" placeholder="P002" />
+            <input id="fMother" list="motherOptions" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300 uppercase" placeholder="Chọn hoặc nhập ID mẹ..." />
+            <datalist id="motherOptions"></datalist>
           </div>
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">Loại cha mẹ</label>
@@ -542,8 +544,14 @@
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-wood-700 mb-1">ID Phối ngẫu (cách nhau bởi dấu phẩy)</label>
-            <input id="fSpouses" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300 uppercase" placeholder="P002, P010" />
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-semibold text-wood-700">ID Phối ngẫu (để trống nếu chưa xác định)</label>
+              <button type="button" onclick="autoFillSpouseId()" class="text-[11px] font-semibold text-brass-600 hover:text-wood-900 underline">
+                + Tự sinh ID
+              </button>
+            </div>
+            <input id="fSpouses" list="spouseOptions" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300 uppercase" placeholder="Để trống, chọn hoặc bấm Tự sinh ID..." />
+            <datalist id="spouseOptions"></datalist>
           </div>
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">Ghi chú ngắn</label>
@@ -726,7 +734,7 @@
     let branchInfos = {};
 
     const DEFAULT_META = {
-      familyName: 'Gia Phả Việt Nam — v16 (Modal Chi/Phái, Xóa chi rỗng & Đồng bộ Chi)',
+      familyName: 'Gia Phả Việt Nam — v18 (Tự sinh ID Phối ngẫu & Tùy chọn để trống)',
       subtitle: '',
       emblem: '譜',
     };
@@ -1619,6 +1627,79 @@
       document.getElementById('profileModal').classList.remove('hidden');
     }
 
+    function random3Digits() {
+      if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+        const arr = new Uint32Array(1);
+        crypto.getRandomValues(arr);
+        return String(arr[0] % 1000).padStart(3, '0');
+      }
+      return String(Math.floor(Math.random() * 1000)).padStart(3, '0');
+    }
+
+    function generateGenRandomId(generation, existingIdsSet, prefix = '') {
+      const gen = Number(generation) || 1;
+      const genPart = String(Math.max(1, Math.min(99, gen))).padStart(2, '0');
+      const used = existingIdsSet instanceof Set ? existingIdsSet : new Set(existingIdsSet || []);
+
+      for (let i = 0; i < 80; i++) {
+        const code = `${prefix}${genPart}${random3Digits()}`;
+        if (!used.has(code)) return code;
+      }
+      const fallbackSuffix = Date.now().toString(36).slice(-3).toUpperCase();
+      return `${prefix}${genPart}${fallbackSuffix}`;
+    }
+
+    function populateParentDatalists(targetGen = null, excludeId = '') {
+      const fatherList = document.getElementById('fatherOptions');
+      const motherList = document.getElementById('motherOptions');
+      if (!fatherList || !motherList) return;
+
+      const genNum = Number(targetGen || document.getElementById('fGen')?.value) || 1;
+      const prevGen = genNum > 1 ? genNum - 1 : null;
+
+      const sortParents = (arr) => arr.sort((a, b) => {
+        const aExact = prevGen && Number(a.generation) === prevGen ? 0 : 1;
+        const bExact = prevGen && Number(b.generation) === prevGen ? 0 : 1;
+        if (aExact !== bExact) return aExact - bExact;
+        return (Number(b.generation) || 0) - (Number(a.generation) || 0);
+      });
+
+      const candidates = members.filter(m => {
+        if (excludeId && m.id === excludeId) return false;
+        if (genNum > 1 && m.generation && Number(m.generation) >= genNum) return false;
+        return true;
+      });
+
+      const fathers = sortParents(candidates.filter(m => m.gender !== 'F'));
+      const mothers = sortParents(candidates.filter(m => m.gender === 'F'));
+
+      const toOptions = (list) => list.map(m => {
+        const label = `${m.name} (Đời ${m.generation || '?'}${m.branch ? ' • ' + m.branch : ''})`;
+        return `<option value="${escapeHtml(m.id)}">${escapeHtml(label)}</option>`;
+      }).join('');
+
+      fatherList.innerHTML = toOptions(fathers);
+      motherList.innerHTML = toOptions(mothers);
+
+      const spouseList = document.getElementById('spouseOptions');
+      if (spouseList) {
+        const spouseCandidates = members.filter(m => !excludeId || m.id !== excludeId);
+        spouseList.innerHTML = toOptions(spouseCandidates);
+      }
+    }
+
+    function autoFillSpouseId() {
+      const genNum = Number(document.getElementById('fGen')?.value) || 1;
+      const curId = document.getElementById('fId')?.value.trim().toUpperCase() || '';
+      const existingVal = document.getElementById('fSpouses').value.trim();
+      const usedIds = new Set(members.map(m => m.id));
+      if (curId) usedIds.add(curId);
+      existingVal.split(',').map(s => s.trim().toUpperCase()).filter(Boolean).forEach(s => usedIds.add(s));
+      const newSpId = generateGenRandomId(genNum, usedIds);
+      document.getElementById('fSpouses').value = existingVal ? `${existingVal}, ${newSpId}` : newSpId;
+      showToast(`Đã tự sinh ID phối ngẫu: ${newSpId}`);
+    }
+
     function openMemberModal(person, preset = null) {
       document.getElementById('memberForm').reset();
       pendingRelationPreset = preset;
@@ -1656,15 +1737,20 @@
         document.getElementById('memberModalTitle').textContent = 'Thêm thành viên mới';
         document.getElementById('formMode').value = 'add';
         document.getElementById('fId').readOnly = false;
-        document.getElementById('fId').value = `P${String(members.length + 1).padStart(4, '0')}`;
+        const initGen = preset?.generation || 1;
+        document.getElementById('fGen').value = initGen;
+        const usedIds = new Set(members.map(m => m.id));
+        document.getElementById('fId').value = generateGenRandomId(initGen, usedIds);
         document.getElementById('fBranch').value = preset?.branch || BRANCHES[0];
-        document.getElementById('fGen').value = preset?.generation || 1;
         if (preset?.fatherId) document.getElementById('fFather').value = preset.fatherId;
         if (preset?.motherId) document.getElementById('fMother').value = preset.motherId;
         if (preset?.spouseId) document.getElementById('fSpouses').value = preset.spouseId;
         if (preset?.gender) document.getElementById('fGender').value = preset.gender;
         if (preset?.notes) document.getElementById('fNotes').value = preset.notes;
       }
+      const currentGen = person ? (person.generation || 1) : (preset?.generation || 1);
+      const currentId = person ? person.id : '';
+      populateParentDatalists(currentGen, currentId);
       updateAvatarPreview();
       document.getElementById('memberModal').classList.remove('hidden');
     }
@@ -1679,7 +1765,15 @@
         mother?.generation ? Number(mother.generation) : 0
       );
       if (parentGen > 0) {
-        document.getElementById('fGen').value = parentGen + 1;
+        const nextGen = parentGen + 1;
+        document.getElementById('fGen').value = nextGen;
+        const mode = document.getElementById('formMode')?.value;
+        if (mode === 'add') {
+          const usedIds = new Set(members.map(m => m.id));
+          document.getElementById('fId').value = generateGenRandomId(nextGen, usedIds);
+        }
+        const curId = document.getElementById('fId')?.value.trim().toUpperCase() || '';
+        populateParentDatalists(nextGen, mode === 'edit' ? curId : '');
       }
     }
 
@@ -1739,8 +1833,10 @@
 
       if (mode === 'add') {
         if (memberMap.has(record.id)) {
-          showToast(`Mã ID ${record.id} đã tồn tại.`);
-          return;
+          const oldId = record.id;
+          const usedIds = new Set(members.map(m => m.id));
+          record.id = generateGenRandomId(record.generation, usedIds);
+          showToast(`Mã ID ${oldId} đã tồn tại, hệ thống tự cấp mã mới: ${record.id}.`);
         }
         const preset = pendingRelationPreset;
         if (preset?.type === 'older_sibling' && preset.targetId) {
@@ -3013,7 +3109,7 @@
       saveCloudConfig();
       if (!cloudConfig.url) { showToast('Vui lòng nhập Endpoint URL.'); return; }
       try {
-        const snapshot = { version: 'v16', metadata: familyMeta, currentRootId, branchInfos, members };
+        const snapshot = { version: 'v18', metadata: familyMeta, currentRootId, branchInfos, members };
         const res = await fetch(cloudConfig.url, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -3123,7 +3219,7 @@
     function exportFullBackupSnapshot() {
       const snapshot = {
         exportedAt: new Date().toISOString(),
-        version: 'v16',
+        version: 'v18',
         metadata: familyMeta,
         currentRootId,
         branchInfos,
@@ -3466,6 +3562,17 @@
         if (activeTab === 'tree') requestAnimationFrame(drawCurvedArrows);
       });
 
+      document.getElementById('fGen')?.addEventListener('input', () => {
+        const genVal = document.getElementById('fGen').value;
+        const mode = document.getElementById('formMode')?.value;
+        const curId = document.getElementById('fId')?.value.trim().toUpperCase() || '';
+        if (mode === 'add') {
+          const usedIds = new Set(members.map(m => m.id));
+          document.getElementById('fId').value = generateGenRandomId(genVal, usedIds);
+        }
+        populateParentDatalists(genVal, mode === 'edit' ? curId : '');
+      });
+
       ['fId', 'fFather', 'fMother', 'fSpouses'].forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -3533,7 +3640,7 @@
     <div class="bg-cream-50 border border-brass-400/50 rounded-2xl max-w-3xl w-full max-h-[88vh] shadow-2xl overflow-hidden flex flex-col">
       <div class="bg-wood-900 text-cream-50 px-5 py-3.5 flex items-center justify-between border-b border-brass-400/40 shrink-0">
         <div>
-          <h3 class="font-serif text-lg font-bold">Hệ thống trực tuyến & Chia sẻ</h3>
+          <h3 class="font-serif text-lg font-bold">Hệ thống trực tuyến & Chia sẻ (Giai đoạn 4)</h3>
           <p class="text-xs text-cream-200/80">Tài khoản quản trị, phân quyền chi/phái, lưu trữ đám mây, nhật ký chỉnh sửa và mã QR.</p>
         </div>
         <button onclick="closeModal('onlineModal')" class="text-cream-200 hover:text-white text-xl leading-none px-2">✕</button>
@@ -3652,7 +3759,7 @@
                 <button onclick="copyShareUrl()" class="px-3.5 py-2 rounded-lg bg-wood-900 text-brass-400 text-xs font-semibold">Sao chép liên kết</button>
                 <button onclick="refreshShareQr()" class="px-3.5 py-2 rounded-lg bg-cream-200 hover:bg-cream-300 text-wood-900 text-xs font-medium">Tạo lại QR</button>
               </div>
-              <p class="text-[11px] text-wood-600">Khi mở liên kết có tham số <code>?view=readonly</code>, hệ thống tự chuyển sang chế độ xem an toàn cho thành viên trong họ.</p>
+              <p class="text-[11px] text-wood-600">Khi mở liên kết có tham số <code>?view=readonly</code>, hệ thống tự chuyển sang chế độ xem an toàn cho con cháu.</p>
             </div>
           </div>
         </div>
