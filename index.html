@@ -576,10 +576,14 @@
           <summary class="text-xs font-bold uppercase tracking-wider text-wood-800 cursor-pointer">
             Thông tin mở rộng (Gia phả truyền thống, ngày giỗ, nơi an táng, tài liệu)
           </summary>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 pt-2">
             <div>
               <label class="block text-[11px] font-semibold text-wood-700 mb-1">Ngày sinh (DD/MM/YYYY)</label>
               <input id="fBirthDate" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 text-xs" placeholder="15/03/1950" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-wood-700 mb-1">Con thứ / Thứ tự anh em</label>
+              <input id="fBirthOrder" type="number" min="1" max="50" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 text-xs" placeholder="1=trưởng, 2=thứ..." />
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-wood-700 mb-1">Tên húy</label>
@@ -758,7 +762,7 @@
       emblem: '譜',
     };
 
-    const BRANCHES = ['Chi 1', 'Chi 2', 'Chi 3'];
+    const BRANCHES = ['Chi 1', 'Chi 2', 'Chi 3', 'Chi 4'];
 
     let familyMeta = { ...DEFAULT_META };
     let members = [];
@@ -1526,6 +1530,14 @@
     }
 
 
+        function formatBirthOrderLabel(order, gender = 'M', isOnlyChild = false) {
+      const n = Number(order);
+      if (!n || n < 1) return '';
+      if (isOnlyChild) return 'Con một';
+      if (n === 1) return gender === 'F' ? 'Con gái cả (Trưởng nữ)' : 'Con trưởng (Anh cả)';
+      return `Con thứ ${n}`;
+    }
+
     function getBloodSiblings(person) {
       if (!person) return [];
       const orderMap = new Map(members.map((m, i) => [m.id, i]));
@@ -1551,7 +1563,15 @@
       addFromParent(person.fatherId);
       addFromParent(person.motherId);
 
-      result.sort((a, b) => (orderMap.get(a.id) ?? 0) - (orderMap.get(b.id) ?? 0));
+      result.sort((a, b) => {
+        const oa = Number(a.birthOrder) || 9999;
+        const ob = Number(b.birthOrder) || 9999;
+        if (oa !== ob) return oa - ob;
+        const ya = Number(a.birthYear) || 9999;
+        const yb = Number(b.birthYear) || 9999;
+        if (ya !== yb) return ya - yb;
+        return (orderMap.get(a.id) ?? 0) - (orderMap.get(b.id) ?? 0);
+      });
       return result;
     }
 
@@ -1596,7 +1616,10 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div class="space-y-1">
             <div class="text-[11px] font-semibold text-wood-700">Anh chị em ruột (${siblings.length})</div>
-            <div class="flex flex-wrap gap-1.5 max-h-16 overflow-y-auto custom-scroll">${siblings.length ? siblings.map(s => linkChip(s, '')).join('') : '<span class="text-wood-500 text-xs">Chưa có dữ liệu</span>'}</div>
+            <div class="flex flex-wrap gap-1.5 max-h-16 overflow-y-auto custom-scroll">${siblings.length ? siblings.map(s => {
+              const ordLbl = s.birthOrder ? ` · T${s.birthOrder}` : '';
+              return `<button onclick="closeModal('profileModal'); openProfile('${escapeJs(s.id)}')" class="px-2.5 py-1 rounded-lg bg-cream-200 hover:bg-brass-400/30 text-wood-900 font-medium text-xs">${escapeHtml(s.name)} (${escapeHtml(s.id)}${escapeHtml(ordLbl)})</button>`;
+            }).join('') : '<span class="text-wood-500 text-xs">Chưa có dữ liệu</span>'}</div>
           </div>
           <div class="space-y-1">
             <div class="text-[11px] font-semibold text-wood-700">Con cái (${kids.length})</div>
@@ -1612,6 +1635,7 @@
       document.getElementById('profileBody').innerHTML = `
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-cream-100/80 p-3 rounded-xl border border-cream-300">
           <div><span class="text-wood-600">Ngày sinh:</span> <strong>${escapeHtml(p.birthDate || '—')}</strong></div>
+          <div><span class="text-wood-600">Thứ tự anh em:</span> <strong>${escapeHtml(formatBirthOrderLabel(p.birthOrder, p.gender, (p.fatherId || p.motherId) && siblings.length === 0) || '—')}</strong></div>
           <div><span class="text-wood-600">Tuổi / Thọ:</span> <strong>${escapeHtml(ageInfo)}</strong></div>
           <div><span class="text-wood-600">Tên húy / tự:</span> <strong>${escapeHtml([p.tabooName, p.courtesyName].filter(Boolean).join(' / ') || '—')}</strong></div>
           <div><span class="text-wood-600">Ngày giỗ:</span> <strong>${escapeHtml(p.memorialDay || '—')}</strong></div>
@@ -1777,6 +1801,7 @@
         document.getElementById('fSpouses').value = (person.spouses || []).join(', ');
         document.getElementById('fNotes').value = person.notes || '';
         document.getElementById('fBirthDate').value = person.birthDate || '';
+        document.getElementById('fBirthOrder').value = person.birthOrder || '';
         document.getElementById('fTabooName').value = person.tabooName || '';
         document.getElementById('fCourtesyName').value = person.courtesyName || '';
         document.getElementById('fHometown').value = person.hometown || '';
@@ -1874,6 +1899,7 @@
         spouses: document.getElementById('fSpouses').value.split(',').map(s => s.trim().toUpperCase()).filter(Boolean),
         notes: document.getElementById('fNotes').value.trim(),
         birthDate: document.getElementById('fBirthDate').value.trim(),
+        birthOrder: document.getElementById('fBirthOrder')?.value ? Number(document.getElementById('fBirthOrder').value) : null,
         tabooName: document.getElementById('fTabooName').value.trim(),
         courtesyName: document.getElementById('fCourtesyName').value.trim(),
         hometown: document.getElementById('fHometown').value.trim(),
@@ -2303,6 +2329,7 @@
             const rawGender = pickExcelValue(rowMap, ['gender', 'gioi tinh', 'gt']).toLowerCase();
             const gender = (rawGender === 'f' || rawGender.includes('nu') || rawGender.includes('female')) ? 'F' : 'M';
             const genStr = pickExcelValue(rowMap, ['generation', 'doi', 'doi thu', 'the he']);
+            const birthOrderStr = pickExcelValue(rowMap, ['birthorder', 'birth order', 'conthu', 'con thu', 'thutu', 'thu tu', 'thutuahnhem', 'thu tu anh em']);
             const birthStr = pickExcelValue(rowMap, ['birthyear', 'birth year', 'nam sinh', 'sinh']);
             const deathStr = pickExcelValue(rowMap, ['deathyear', 'death year', 'nam mat', 'mat']);
             const branch = pickExcelValue(rowMap, ['branch', 'chi', 'phai', 'chi/phai', 'chipha']);
@@ -2322,6 +2349,7 @@
               gender,
               generation: genStr ? Number(genStr) || 1 : 1,
               branch: branch || 'Chi 1',
+              birthOrder: birthOrderStr ? Number(birthOrderStr) || null : null,
               birthYear: birthStr ? Number(birthStr) || null : null,
               deathYear: deathStr ? Number(deathStr) || null : null,
               fatherId,
@@ -2359,6 +2387,7 @@
         'Giới tính': m.gender === 'F' ? 'F' : 'M',
         'Đời': m.generation || 1,
         'Chi/Phái': m.branch || '',
+        'Con thứ': m.birthOrder || '',
         'Năm sinh': m.birthYear || '',
         'Năm mất': m.deathYear || '',
         'Mã cha': m.fatherId || '',
