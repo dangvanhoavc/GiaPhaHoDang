@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gia Phả Việt Nam — v30 (Sửa lỗi tự đẩy lên Drive)</title>
+  <title>Gia Phả Việt Nam — v31 (Căn giữa hộp xác nhận)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -167,7 +167,7 @@
           <div class="flex items-center gap-2 min-w-0">
             <h1 id="familyTitle" onclick="openRenameModal()" title="Nhấn để đổi tên gia phả"
                 class="cursor-pointer font-serif text-base sm:text-lg font-bold tracking-wide text-cream-50 hover:text-brass-400 truncate transition flex items-center gap-1.5">
-              <span id="familyTitleText">Gia Phả Việt Nam — v30 (Sửa lỗi tự đẩy lên Drive)</span>
+              <span id="familyTitleText">Gia Phả Việt Nam — v31 (Căn giữa hộp xác nhận)</span>
               <span class="text-xs text-brass-400/80 font-sans">✎</span>
             </h1>
             <button onclick="openRenameModal()"
@@ -753,7 +753,7 @@
     let branchInfos = {};
 
     const DEFAULT_META = {
-      familyName: 'Gia Phả Việt Nam — v30 (Tộc Phả Tương Tác)',
+      familyName: 'Gia Phả Việt Nam — v31 (Tộc Phả Tương Tác)',
       subtitle: 'Hỗ trợ iframe Google Sites • Xóa cache & Tải lại Drive',
       emblem: '譜',
     };
@@ -3197,13 +3197,26 @@
         okBtn.className = danger
           ? 'px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold'
           : 'px-4 py-2 rounded-lg bg-wood-900 hover:bg-wood-800 text-brass-400 text-xs font-semibold border border-brass-400/50';
+        modal.style.position = 'fixed';
+        modal.style.top = '0';
+        modal.style.left = '0';
+        modal.style.right = '0';
+        modal.style.bottom = '0';
+        modal.style.alignItems = 'center';
+        modal.style.justifyContent = 'center';
         modal.classList.remove('hidden');
       });
     }
 
     function resolveConfirmModal(result) {
       const modal = document.getElementById('confirmModal');
-      if (modal) modal.classList.add('hidden');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.style.top = '';
+        modal.style.left = '';
+        modal.style.right = '';
+        modal.style.bottom = '';
+      }
       if (_confirmResolver) {
         const fn = _confirmResolver;
         _confirmResolver = null;
@@ -3353,7 +3366,7 @@
       const statusEl = document.getElementById('p4CloudStatus');
       if (isAuto && statusEl) statusEl.textContent = `Đang tự động đẩy dữ liệu lên Drive...`;
       try {
-        const snapshot = { version: 'v30', metadata: familyMeta, currentRootId, branchInfos, members };
+        const snapshot = { version: 'v31', metadata: familyMeta, currentRootId, branchInfos, members };
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -3521,7 +3534,7 @@
     function exportFullBackupSnapshot() {
       const snapshot = {
         exportedAt: new Date().toISOString(),
-        version: 'v30',
+        version: 'v31',
         metadata: familyMeta,
         currentRootId,
         branchInfos,
@@ -4127,9 +4140,9 @@
     </div>
   </div>
 
-  <!-- Modal xác nhận tùy chỉnh (v22 — thay thế confirm() để chạy mượt trong iframe Google Sites sandbox) -->
-  <div id="confirmModal" class="fixed inset-0 z-[70] hidden bg-wood-950/65 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeOnBackdrop(event, 'confirmModal')">
-    <div class="bg-cream-50 border border-brass-400/60 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+  <!-- Modal xác nhận tùy chỉnh (v31 — luôn căn giữa khung nhìn, kể cả trong iframe) -->
+  <div id="confirmModal" class="fixed inset-0 z-[80] hidden bg-wood-950/65 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeOnBackdrop(event, 'confirmModal')">
+    <div class="bg-cream-50 border border-brass-400/60 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden my-auto max-h-[82dvh] flex flex-col">
       <div class="bg-wood-900 text-cream-50 px-5 py-3.5 flex items-center justify-between border-b border-brass-400/40">
         <h3 id="confirmModalTitle" class="font-serif text-lg font-bold">Xác nhận thao tác</h3>
         <button type="button" onclick="resolveConfirmModal(false)" class="text-cream-200 hover:text-white text-xl leading-none px-2">✕</button>
