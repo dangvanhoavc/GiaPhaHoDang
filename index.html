@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gia Phả Việt Nam — v22 (Modal xác nhận không sandbox, Xóa cache & Tải lại Drive)</title>
+  <title>Gia Phả Việt Nam — v30 (Sửa lỗi tự đẩy lên Drive)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -167,7 +167,7 @@
           <div class="flex items-center gap-2 min-w-0">
             <h1 id="familyTitle" onclick="openRenameModal()" title="Nhấn để đổi tên gia phả"
                 class="cursor-pointer font-serif text-base sm:text-lg font-bold tracking-wide text-cream-50 hover:text-brass-400 truncate transition flex items-center gap-1.5">
-              <span id="familyTitleText">Gia Phả Việt Nam — v22 (Modal xác nhận không sandbox, Xóa cache & Tải lại Drive)</span>
+              <span id="familyTitleText">Gia Phả Việt Nam — v30 (Sửa lỗi tự đẩy lên Drive)</span>
               <span class="text-xs text-brass-400/80 font-sans">✎</span>
             </h1>
             <button onclick="openRenameModal()"
@@ -753,7 +753,7 @@
     let branchInfos = {};
 
     const DEFAULT_META = {
-      familyName: 'Gia Phả Việt Nam — v22 (Tộc Phả Tương Tác)',
+      familyName: 'Gia Phả Việt Nam — v30 (Tộc Phả Tương Tác)',
       subtitle: 'Hỗ trợ iframe Google Sites • Xóa cache & Tải lại Drive',
       emblem: '譜',
     };
@@ -2343,6 +2343,7 @@
           renderAudit();
           closeModal('ioModal');
           showToast(`Đã nhập thành công ${members.length} thành viên từ Excel.`);
+          scheduleAutoPushToDrive(`Nhập Excel (${members.length} người)`);
         } catch (err) {
           showToast('Lỗi đọc file Excel: ' + err.message);
         }
@@ -2903,6 +2904,9 @@
       if (params.get('root') && memberMap.has(params.get('root'))) {
         currentRootId = params.get('root');
       }
+      if (params.get('endpoint')) {
+        cloudConfig.url = decodeURIComponent(params.get('endpoint')).trim();
+      }
       applyRolePermissionsUI();
     }
 
@@ -3169,7 +3173,8 @@
       cloudConfig.url = document.getElementById('p4CloudUrl').value.trim();
       cloudConfig.key = document.getElementById('p4CloudKey').value.trim();
       try { localStorage.setItem(STORAGE_CLOUD_KEY, JSON.stringify(cloudConfig)); } catch (_) {}
-      showToast('Đã lưu cấu hình lưu trữ trực tuyến.');
+      startAutoPullFromDrive();
+      showToast('Đã lưu cấu hình & bật tự động tải từ Drive.');
     }
 
 
@@ -3311,31 +3316,44 @@
     let _autoSyncTimer = null;
     function scheduleAutoPushToDrive(reason = 'Lưu dữ liệu') {
       if (authSession.role !== 'admin') return;
-      const endpoint = (cloudConfig.url || '').trim();
-      const pin = (authSession.pin || cloudConfig.key || '').trim();
-      if (!endpoint) return;
-      if (!cloudConfig.key && pin) {
+      const endpoint = (cloudConfig.url || document.getElementById('p4CloudUrl')?.value || '').trim();
+      const pin = (authSession.pin || cloudConfig.key || document.getElementById('p4CloudKey')?.value || '').trim();
+      if (!endpoint) {
+        showToast('Chưa cấu hình Endpoint URL nên chưa thể tự đẩy lên Drive.');
+        return;
+      }
+      if (!pin) {
+        showToast('Thiếu mã PIN Quản trị (API Key) để tự đẩy lên Drive.');
+        return;
+      }
+      // Đồng bộ lại cloudConfig phòng trường hợp người dùng mới đăng nhập / nhập tay
+      if (cloudConfig.url !== endpoint || cloudConfig.key !== pin) {
+        cloudConfig.url = endpoint;
         cloudConfig.key = pin;
         try { localStorage.setItem(STORAGE_CLOUD_KEY, JSON.stringify(cloudConfig)); } catch (_) {}
       }
       clearTimeout(_autoSyncTimer);
       _autoSyncTimer = setTimeout(() => {
         pushCloudSnapshot(true, reason);
-      }, 600);
+      }, 450);
     }
 
     async function pushCloudSnapshot(isAuto = false, reason = '') {
       if (!isAuto) saveCloudConfig();
-      const endpoint = (cloudConfig.url || '').trim();
-      const pin = (authSession.pin || cloudConfig.key || '').trim();
+      const endpoint = (cloudConfig.url || document.getElementById('p4CloudUrl')?.value || '').trim();
+      const pin = (authSession.pin || cloudConfig.key || document.getElementById('p4CloudKey')?.value || '').trim();
       if (!endpoint) {
         if (!isAuto) showToast('Vui lòng nhập Endpoint URL.');
+        return;
+      }
+      if (!pin) {
+        showToast('Thiếu mã PIN Quản trị để đẩy dữ liệu lên Drive.');
         return;
       }
       const statusEl = document.getElementById('p4CloudStatus');
       if (isAuto && statusEl) statusEl.textContent = `Đang tự động đẩy dữ liệu lên Drive...`;
       try {
-        const snapshot = { version: 'v26', metadata: familyMeta, currentRootId, branchInfos, members };
+        const snapshot = { version: 'v30', metadata: familyMeta, currentRootId, branchInfos, members };
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -3365,17 +3383,51 @@
       }
     }
 
-    async function pullCloudSnapshot() {
-      saveCloudConfig();
-      if (!cloudConfig.url) { showToast('Vui lòng nhập Endpoint URL.'); return; }
+    let _lastCloudSignature = '';
+    let _autoPullTimer = null;
+
+    function computeSnapshotSignature(list, meta, branches) {
       try {
-        const res = await fetch(cloudConfig.url, { cache: 'no-store' });
+        const count = Array.isArray(list) ? list.length : 0;
+        const firstId = count ? (list[0].id || '') : '';
+        const lastId = count ? (list[count - 1].id || '') : '';
+        const title = meta?.familyName || '';
+        const bCount = branches ? Object.keys(branches).length : 0;
+        return `${count}|${firstId}|${lastId}|${title}|${bCount}`;
+      } catch (_) {
+        return '';
+      }
+    }
+
+    async function pullCloudSnapshot(opts = {}) {
+      // Không giới hạn vai trò (Người xem / Thành viên / Quản trị) khi tải dữ liệu từ Drive
+      const silent = Boolean(opts && opts.silent);
+      const isPolling = Boolean(opts && opts.polling);
+      if (!silent) saveCloudConfig();
+      const endpoint = (cloudConfig.url || '').trim();
+      if (!endpoint) {
+        if (!silent) showToast('Vui lòng nhập Endpoint URL.');
+        return;
+      }
+      try {
+        const sep = endpoint.includes('?') ? '&' : '?';
+        const urlWithTs = `${endpoint}${sep}_t=${Date.now()}`;
+        const res = await fetch(urlWithTs, { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         const { meta, list, branchInfos: impB, currentRootId: impR } = parseImportedPayload(data);
         const mergedBranches = impB || (data && typeof data.branchInfos === 'object' ? data.branchInfos : null);
         const mergedRoot = impR || (data && data.currentRootId) || '';
         if (!list.length) throw new Error('Dữ liệu trống.');
+
+        const nextSig = computeSnapshotSignature(list, meta, mergedBranches);
+        const rawJsonLen = JSON.stringify(list).length;
+        const fullSig = `${nextSig}|${rawJsonLen}`;
+        if (isPolling && _lastCloudSignature && fullSig === _lastCloudSignature) {
+          return;
+        }
+        _lastCloudSignature = fullSig;
+
         if (meta) familyMeta = { ...DEFAULT_META, ...meta };
         if (mergedBranches) branchInfos = { ...branchInfos, ...mergedBranches };
         members = list;
@@ -3387,13 +3439,30 @@
         renderSidebarList();
         collapseToDefault();
         cloudConfig.lastSync = new Date().toLocaleString('vi-VN');
-        localStorage.setItem(STORAGE_CLOUD_KEY, JSON.stringify(cloudConfig));
-        document.getElementById('p4CloudStatus').textContent = `Đã tải dữ liệu lúc ${cloudConfig.lastSync}.`;
-        appendEditLog('Đồng bộ về', `Tải ${members.length} thành viên từ máy chủ.`);
-        showToast('Đã tải dữ liệu mới từ máy chủ.');
+        try { localStorage.setItem(STORAGE_CLOUD_KEY, JSON.stringify(cloudConfig)); } catch (_) {}
+        const statusEl = document.getElementById('p4CloudStatus');
+        if (statusEl) statusEl.textContent = `Đã tự động tải từ Drive lúc ${cloudConfig.lastSync}.`;
+        appendEditLog(silent ? 'Tự động tải về' : 'Đồng bộ về', `Tải ${members.length} thành viên từ Drive.`);
+        if (!silent || isPolling) {
+          showToast(isPolling ? `Đã cập nhật dữ liệu mới từ Drive (${members.length} người).` : 'Đã tải dữ liệu mới từ máy chủ.');
+        }
       } catch (err) {
-        showToast('Lỗi tải dữ liệu: ' + err.message);
+        if (!silent) showToast('Lỗi tải dữ liệu: ' + err.message);
       }
+    }
+
+    function startAutoPullFromDrive() {
+      const endpoint = (cloudConfig.url || '').trim();
+      if (!endpoint) return;
+      // Tự động tải dữ liệu mới từ Drive cho mọi vai trò (Người xem, Thành viên, Quản trị)
+      pullCloudSnapshot({ silent: true, unrestricted: true });
+      // Kiểm tra cập nhật định kỳ mỗi 60 giây khi tab đang hiển thị
+      clearInterval(_autoPullTimer);
+      _autoPullTimer = setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          pullCloudSnapshot({ silent: true, polling: true, unrestricted: true });
+        }
+      }, 60000);
     }
 
     function renderAuditLogs() {
@@ -3452,7 +3521,7 @@
     function exportFullBackupSnapshot() {
       const snapshot = {
         exportedAt: new Date().toISOString(),
-        version: 'v22',
+        version: 'v30',
         metadata: familyMeta,
         currentRootId,
         branchInfos,
@@ -3778,6 +3847,7 @@
       rebuildIndexes();
       loadPhase4State();
       applyFamilyMetadata();
+      startAutoPullFromDrive();
       populateSelectors();
       renderSidebarList();
       collapseToDefault();
