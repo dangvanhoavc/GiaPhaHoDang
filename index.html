@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gia Phả Việt Nam — v25 (Modal xác nhận không sandbox, Xóa cache & Tải lại Drive)</title>
+  <title>Gia Phả Việt Nam — v22 (Modal xác nhận không sandbox, Xóa cache & Tải lại Drive)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -930,6 +930,7 @@
       saveToStorage();
       closeModal('renameModal');
       showToast('Đã cập nhật tên và biểu tượng gia phả.');
+      scheduleAutoPushToDrive('Cập nhật tên gia phả');
     }
 
     async function loadInitialData() {
@@ -1945,6 +1946,7 @@
       }
 
       if (authSession.role === 'member') {
+        // Tự động gửi đề xuất lên Hàng chờ duyệt của Admin ngay khi Thành viên bấm Lưu
         submitMemberProposalToCloud(mode, record);
         return;
       }
@@ -1957,18 +1959,19 @@
       renderAudit();
       appendEditLog(mode === 'add' ? 'Thêm thành viên' : 'Sửa thành viên', `${record.name} (${record.id}) • ${record.branch || 'Chưa rõ chi'}`);
       closeModal('memberModal');
-      showToast(`Đã lưu ${record.name} (Đời ${record.generation}) vào localStorage.`);
+      showToast(`Đã lưu ${record.name} (Đời ${record.generation}).`);
+      scheduleAutoPushToDrive(mode === 'add' ? `Thêm ${record.name}` : `Sửa ${record.name}`);
     }
 
     async function submitMemberProposalToCloud(mode, record) {
       const endpoint = (cloudConfig.url || '').trim();
       const pin = (authSession.pin || cloudConfig.key || '').trim();
       if (!endpoint) {
-        showToast('Chưa cấu hình Endpoint URL của Apps Script để gửi đề xuất.');
+        showToast('Chưa cấu hình Endpoint URL của Apps Script để gửi đề xuất lên hàng chờ.');
         return;
       }
       try {
-        showToast('Đang gửi đề xuất chờ Admin duyệt...');
+        showToast('Đang tự động đẩy đề xuất lên hàng chờ duyệt...');
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -1985,11 +1988,12 @@
         if (!res.ok || !data.ok) {
           throw new Error(data.error || 'Gửi đề xuất thất bại.');
         }
-        appendEditLog('Gửi đề xuất', `${record.name} (${record.id}) • Mã ${data.proposalId}`);
+        const propId = data.proposalId || 'Đã gửi';
+        appendEditLog('Tự động gửi đề xuất', `${record.name} (${record.id}) • Mã ${propId}`);
         closeModal('memberModal');
-        showToast(`Đã gửi đề xuất (${data.proposalId}), chờ Admin duyệt.`);
+        showToast(`Đã tự động đẩy lên hàng chờ duyệt (${propId}).`);
       } catch (err) {
-        showToast('Lỗi gửi đề xuất: ' + err.message);
+        showToast('Lỗi gửi đề xuất lên hàng chờ: ' + err.message);
       }
     }
 
@@ -2841,14 +2845,30 @@
 
     function saveQuickNote(e) {
       e.preventDefault();
+      if (authSession.role === 'viewer') {
+        showToast('Chế độ Người xem không thể sửa ghi chú.');
+        return;
+      }
       const id = document.getElementById('noteMemberId').value;
       const p = memberMap.get(id);
       if (!p) return;
-      p.notes = document.getElementById('noteTextarea').value.trim();
+      if (!canEditBranch(p.branch)) {
+        showToast('Tài khoản hiện tại không có quyền sửa ghi chú thuộc chi/phái này.');
+        return;
+      }
+      const newNote = document.getElementById('noteTextarea').value.trim();
+      if (authSession.role === 'member') {
+        const updatedRecord = { ...p, notes: newNote };
+        closeModal('noteModal');
+        submitMemberProposalToCloud('edit', updatedRecord);
+        return;
+      }
+      p.notes = newNote;
       saveToStorage();
       renderSidebarList();
       closeModal('noteModal');
       showToast(`Đã lưu ghi chú cho ${p.name}.`);
+      scheduleAutoPushToDrive(`Ghi chú ${p.name}`);
     }
 
 
@@ -3287,17 +3307,41 @@
       }
     }
 
-    async function pushCloudSnapshot() {
-      saveCloudConfig();
-      if (!cloudConfig.url) { showToast('Vui lòng nhập Endpoint URL.'); return; }
+
+    let _autoSyncTimer = null;
+    function scheduleAutoPushToDrive(reason = 'Lưu dữ liệu') {
+      if (authSession.role !== 'admin') return;
+      const endpoint = (cloudConfig.url || '').trim();
+      const pin = (authSession.pin || cloudConfig.key || '').trim();
+      if (!endpoint) return;
+      if (!cloudConfig.key && pin) {
+        cloudConfig.key = pin;
+        try { localStorage.setItem(STORAGE_CLOUD_KEY, JSON.stringify(cloudConfig)); } catch (_) {}
+      }
+      clearTimeout(_autoSyncTimer);
+      _autoSyncTimer = setTimeout(() => {
+        pushCloudSnapshot(true, reason);
+      }, 600);
+    }
+
+    async function pushCloudSnapshot(isAuto = false, reason = '') {
+      if (!isAuto) saveCloudConfig();
+      const endpoint = (cloudConfig.url || '').trim();
+      const pin = (authSession.pin || cloudConfig.key || '').trim();
+      if (!endpoint) {
+        if (!isAuto) showToast('Vui lòng nhập Endpoint URL.');
+        return;
+      }
+      const statusEl = document.getElementById('p4CloudStatus');
+      if (isAuto && statusEl) statusEl.textContent = `Đang tự động đẩy dữ liệu lên Drive...`;
       try {
-        const snapshot = { version: 'v22', metadata: familyMeta, currentRootId, branchInfos, members };
-        const res = await fetch(cloudConfig.url, {
+        const snapshot = { version: 'v26', metadata: familyMeta, currentRootId, branchInfos, members };
+        const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'saveSnapshot',
-            pin: cloudConfig.key || '',
+            pin,
             actor: authSession.user || 'Admin',
             branchInfos,
             payload: snapshot,
@@ -3310,11 +3354,14 @@
         }
         cloudConfig.lastSync = new Date().toLocaleString('vi-VN');
         localStorage.setItem(STORAGE_CLOUD_KEY, JSON.stringify(cloudConfig));
-        document.getElementById('p4CloudStatus').textContent = `Đã đẩy dữ liệu lúc ${cloudConfig.lastSync}.`;
-        appendEditLog('Đồng bộ lên', `Đẩy ${members.length} thành viên lên máy chủ.`);
-        showToast('Đã đồng bộ dữ liệu lên máy chủ.');
+        if (statusEl) {
+          statusEl.textContent = `${isAuto ? 'Đã tự động đẩy' : 'Đã đẩy'} dữ liệu lúc ${cloudConfig.lastSync}.`;
+        }
+        appendEditLog(isAuto ? 'Tự động đồng bộ lên' : 'Đồng bộ lên', `${reason ? reason + ' • ' : ''}Đẩy ${members.length} thành viên lên máy chủ.`);
+        showToast(isAuto ? `Đã tự động đẩy dữ liệu lên Drive (${reason || 'cập nhật'}).` : 'Đã đồng bộ dữ liệu lên máy chủ.');
       } catch (err) {
-        showToast('Lỗi đồng bộ lên: ' + err.message);
+        if (statusEl) statusEl.textContent = `Lỗi đồng bộ: ${err.message}`;
+        showToast((isAuto ? 'Lỗi tự động đẩy lên Drive: ' : 'Lỗi đồng bộ lên: ') + err.message);
       }
     }
 
@@ -3685,6 +3732,7 @@
       renderMemorialAndStats();
       updateHeaderStats();
       showToast(`Đã lưu thông tin ${newName}.`);
+      scheduleAutoPushToDrive(`Cập nhật ${newName}`);
     }
 
     function deleteEmptyBranch(name) {
@@ -3706,6 +3754,7 @@
       renderMemorialAndStats();
       updateHeaderStats();
       showToast(`Đã xóa chi "${name}".`);
+      scheduleAutoPushToDrive(`Xóa chi ${name}`);
       });
     }
 
