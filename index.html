@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gia Phả Việt Nam — V18</title>
+  <title>Gia Phả Việt Nam — v20 (Tối ưu 100dvh, Toàn màn hình & Thu gọn danh sách)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -45,10 +45,11 @@
   <style>
     html, body {
       height: 100%;
+      height: 100dvh;
       margin: 0;
       background-color: #fbf8f2;
       color: #2d1e16;
-      overflow-x: hidden;
+      overflow: hidden;
     }
     .canvas-grid {
       background-color: #f7f1e6;
@@ -153,7 +154,7 @@
     }
   </style>
 </head>
-<body class="flex flex-col min-h-screen font-sans bg-cream-50 text-wood-900">
+<body class="flex flex-col h-[100dvh] overflow-hidden font-sans bg-cream-50 text-wood-900">
   <!-- Thanh điều hướng trên cùng -->
   <header class="sticky top-0 z-30 bg-wood-900 text-cream-50 border-b border-brass-500/40 shadow-md">
     <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
@@ -166,7 +167,7 @@
           <div class="flex items-center gap-2 min-w-0">
             <h1 id="familyTitle" onclick="openRenameModal()" title="Nhấn để đổi tên gia phả"
                 class="cursor-pointer font-serif text-base sm:text-lg font-bold tracking-wide text-cream-50 hover:text-brass-400 truncate transition flex items-center gap-1.5">
-              <span id="familyTitleText">Gia Phả Việt Nam — v18</span>
+              <span id="familyTitleText">Gia Phả Việt Nam — v20 (Tối ưu 100dvh, Toàn màn hình & Thu gọn danh sách)</span>
               <span class="text-xs text-brass-400/80 font-sans">✎</span>
             </h1>
             <button onclick="openRenameModal()"
@@ -198,7 +199,15 @@
       </nav>
 
       <!-- Thao tác nhanh -->
-      <div class="flex items-center gap-1.5 sm:gap-2">
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button id="toggleSidebarBtn" onclick="toggleSidebar()" title="Ẩn/Hiện danh sách thành viên"
+                class="lg:hidden px-2.5 py-1.5 rounded-lg text-xs font-medium bg-wood-800 hover:bg-wood-700 text-cream-100 border border-cream-200/25">
+          ☰ Danh sách
+        </button>
+        <button onclick="openFullScreen()" title="Mở toàn màn hình ở tab mới"
+                class="px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-amber-700/85 hover:bg-amber-600 text-amber-50 border border-amber-400/40">
+          ⛶ Toàn màn hình
+        </button>
         <button id="roleStatusBtn" onclick="openOnlineModal('account')" title="Tài khoản & phân quyền chi/phái"
                 class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-wood-950/80 hover:bg-wood-800 text-brass-400 border border-brass-400/50">
           👤 Admin
@@ -224,9 +233,9 @@
   <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm px-4 py-3 rounded-xl bg-wood-900 text-cream-50 border border-brass-400/60 shadow-xl text-sm"></div>
 
   <!-- Nội dung chính -->
-  <main class="flex-1 flex flex-col lg:flex-row max-w-[1600px] w-full mx-auto">
+  <main class="flex-1 min-h-0 flex flex-col lg:flex-row max-w-[1600px] w-full mx-auto overflow-hidden relative">
     <!-- Cột trái: Tìm kiếm & Lọc danh sách -->
-    <aside class="w-full lg:w-80 xl:w-96 shrink-0 bg-cream-100 border-b lg:border-b-0 lg:border-r border-cream-300 flex flex-col max-h-[46vh] lg:max-h-[calc(100vh-64px)] lg:sticky lg:top-[64px]">
+    <aside id="sidebarPanel" class="hidden lg:flex w-full lg:w-80 xl:w-96 shrink-0 bg-cream-100 border-b lg:border-b-0 lg:border-r border-cream-300 flex-col max-h-[50dvh] lg:max-h-full lg:h-full overflow-hidden z-20">
       <div class="p-3.5 space-y-2.5 border-b border-cream-300 bg-cream-100">
         <div class="relative">
           <input id="searchInput" type="text" placeholder="Tìm tên, năm sinh, ghi chú, mã ID..."
@@ -255,9 +264,9 @@
     </aside>
 
     <!-- Khu vực làm việc chính -->
-    <section class="flex-1 min-w-0 flex flex-col">
+    <section class="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
       <!-- TAB 1: CÂY GIA PHẢ -->
-      <div id="viewTree" class="flex-1 flex flex-col min-h-[540px] lg:min-h-[calc(100vh-64px)]">
+      <div id="viewTree" class="flex-1 min-h-0 flex flex-col overflow-hidden">
         <div class="px-3.5 py-2.5 bg-white/80 backdrop-blur border-b border-cream-300 flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
             <label class="text-xs font-medium text-wood-700">Gốc hiển thị:</label>
@@ -409,8 +418,8 @@
   </main>
 
   <!-- Modal hồ sơ chi tiết thành viên -->
-  <div id="profileModal" class="fixed inset-0 z-40 hidden bg-wood-950/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeOnBackdrop(event, 'profileModal')">
-    <div class="bg-cream-50 border border-brass-400/50 rounded-2xl max-w-xl w-full max-h-[88vh] shadow-2xl overflow-hidden flex flex-col">
+  <div id="profileModal" class="fixed inset-0 z-40 hidden bg-wood-950/60 backdrop-blur-xs flex items-start justify-center p-4 pt-6 sm:pt-10 overflow-y-auto" onclick="closeOnBackdrop(event, 'profileModal')">
+    <div class="bg-cream-50 border border-brass-400/50 rounded-2xl max-w-xl w-full max-h-[90dvh] shadow-2xl overflow-hidden flex flex-col">
       <div class="bg-wood-900 text-cream-50 px-5 py-4 flex items-center justify-between border-b border-brass-400/40 shrink-0">
         <div class="min-w-0">
           <h3 id="profileName" class="font-serif text-xl font-bold truncate">Hồ sơ thành viên</h3>
@@ -456,13 +465,13 @@
   </div>
 
   <!-- Modal thêm / sửa nhanh thành viên -->
-  <div id="memberModal" class="fixed inset-0 z-40 hidden bg-wood-950/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeOnBackdrop(event, 'memberModal')">
+  <div id="memberModal" class="fixed inset-0 z-40 hidden bg-wood-950/60 backdrop-blur-xs flex items-start justify-center p-4 pt-6 sm:pt-10 overflow-y-auto" onclick="closeOnBackdrop(event, 'memberModal')">
     <div class="bg-cream-50 border border-brass-400/50 rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden">
       <div class="bg-wood-900 text-cream-50 px-5 py-3.5 flex items-center justify-between">
         <h3 id="memberModalTitle" class="font-serif text-lg font-bold">Thêm thành viên</h3>
         <button onclick="closeModal('memberModal')" class="text-cream-200 hover:text-white text-xl leading-none px-2">✕</button>
       </div>
-      <form id="memberForm" onsubmit="saveMember(event)" class="p-5 space-y-3 text-sm max-h-[78vh] overflow-y-auto custom-scroll">
+      <form id="memberForm" onsubmit="saveMember(event)" class="p-5 space-y-3 text-sm max-h-[78dvh] overflow-y-auto custom-scroll">
         <input type="hidden" id="formMode" value="add" />
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
@@ -629,13 +638,13 @@
   </div>
 
   <!-- Modal Nhập / Xuất Excel & JSON -->
-  <div id="ioModal" class="fixed inset-0 z-40 hidden bg-wood-950/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeOnBackdrop(event, 'ioModal')">
+  <div id="ioModal" class="fixed inset-0 z-40 hidden bg-wood-950/60 backdrop-blur-xs flex items-start justify-center p-4 pt-6 sm:pt-10 overflow-y-auto" onclick="closeOnBackdrop(event, 'ioModal')">
     <div class="bg-cream-50 border border-brass-400/50 rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden">
       <div class="bg-wood-900 text-cream-50 px-5 py-3.5 flex items-center justify-between">
         <h3 class="font-serif text-lg font-bold">Nhập / Xuất dữ liệu Excel & JSON</h3>
         <button onclick="closeModal('ioModal')" class="text-cream-200 hover:text-white text-xl leading-none px-2">✕</button>
       </div>
-      <div class="p-5 space-y-4 text-sm max-h-[80vh] overflow-y-auto custom-scroll">
+      <div class="p-5 space-y-4 text-sm max-h-[80dvh] overflow-y-auto custom-scroll">
         <!-- Khu vực Excel -->
         <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2.5">
           <div class="text-xs font-bold uppercase tracking-wider text-emerald-900">Excel (.xlsx, .xls, .csv)</div>
@@ -684,7 +693,7 @@
   </div>
 
   <!-- Modal Đặt tên / Đổi tên gia phả -->
-  <div id="renameModal" class="fixed inset-0 z-40 hidden bg-wood-950/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeOnBackdrop(event, 'renameModal')">
+  <div id="renameModal" class="fixed inset-0 z-40 hidden bg-wood-950/60 backdrop-blur-xs flex items-start justify-center p-4 pt-6 sm:pt-10 overflow-y-auto" onclick="closeOnBackdrop(event, 'renameModal')">
     <div class="bg-cream-50 border border-brass-400/50 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
       <div class="bg-wood-900 text-cream-50 px-5 py-3.5 flex items-center justify-between border-b border-brass-400/40">
         <h3 class="font-serif text-lg font-bold">Đặt tên / Đổi tên gia phả</h3>
@@ -734,7 +743,7 @@
     let branchInfos = {};
 
     const DEFAULT_META = {
-      familyName: 'Gia Phả Việt Nam — v18 (Tự sinh ID Phối ngẫu & Tùy chọn để trống)',
+      familyName: 'Gia Phả Việt Nam — v20 (Tối ưu 100dvh, Toàn màn hình & Thu gọn danh sách)',
       subtitle: '',
       emblem: '譜',
     };
@@ -949,6 +958,29 @@
       members = createStarterData();
       currentRootId = members[0].id;
       saveToStorage();
+    }
+
+
+    function toggleSidebar() {
+      const panel = document.getElementById('sidebarPanel');
+      if (!panel) return;
+      const isHidden = panel.classList.contains('hidden');
+      if (isHidden) {
+        panel.classList.remove('hidden');
+        panel.classList.add('flex');
+      } else {
+        panel.classList.add('hidden');
+        panel.classList.remove('flex');
+      }
+      if (activeTab === 'tree') requestAnimationFrame(drawCurvedArrows);
+    }
+
+    function openFullScreen() {
+      try {
+        window.open(window.location.href, '_blank', 'noopener,noreferrer');
+      } catch (e) {
+        showToast('Hãy mở liên kết trực tiếp trong tab mới để xem toàn màn hình.');
+      }
     }
 
     function showToast(msg) {
@@ -2745,7 +2777,7 @@
 
         
   <!-- Modal Thêm / Sửa Chi / Phái (v16 — tránh prompt() bị chặn trên iframe/Google Sites) -->
-  <div id="branchModal" class="fixed inset-0 z-50 hidden bg-wood-950/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeOnBackdrop(event, 'branchModal')">
+  <div id="branchModal" class="fixed inset-0 z-50 hidden bg-wood-950/60 backdrop-blur-xs flex items-start justify-center p-4 pt-6 sm:pt-10 overflow-y-auto" onclick="closeOnBackdrop(event, 'branchModal')">
     <div class="bg-cream-50 border border-brass-400/50 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
       <div class="bg-wood-900 text-cream-50 px-5 py-3.5 flex items-center justify-between border-b border-brass-400/40">
         <div>
@@ -3109,7 +3141,7 @@
       saveCloudConfig();
       if (!cloudConfig.url) { showToast('Vui lòng nhập Endpoint URL.'); return; }
       try {
-        const snapshot = { version: 'v18', metadata: familyMeta, currentRootId, branchInfos, members };
+        const snapshot = { version: 'v20', metadata: familyMeta, currentRootId, branchInfos, members };
         const res = await fetch(cloudConfig.url, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -3219,7 +3251,7 @@
     function exportFullBackupSnapshot() {
       const snapshot = {
         exportedAt: new Date().toISOString(),
-        version: 'v18',
+        version: 'v20',
         metadata: familyMeta,
         currentRootId,
         branchInfos,
@@ -3614,7 +3646,7 @@
   <div id="treeContextMenu" class="tree-context-menu hidden" role="menu"></div>
 
   <!-- Modal Ghi chú nhanh -->
-  <div id="noteModal" class="fixed inset-0 z-50 hidden bg-wood-950/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeOnBackdrop(event, 'noteModal')">
+  <div id="noteModal" class="fixed inset-0 z-50 hidden bg-wood-950/60 backdrop-blur-xs flex items-start justify-center p-4 pt-6 sm:pt-10 overflow-y-auto" onclick="closeOnBackdrop(event, 'noteModal')">
     <div class="bg-cream-50 border border-brass-400/50 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
       <div class="bg-wood-900 text-cream-50 px-5 py-3.5 flex items-center justify-between border-b border-brass-400/40">
         <div>
@@ -3636,8 +3668,8 @@
   </div>
 
   <!-- Modal Giai đoạn 4: Tài khoản, Phân quyền, Đồng bộ trực tuyến, Nhật ký & Chia sẻ QR -->
-  <div id="onlineModal" class="fixed inset-0 z-50 hidden bg-wood-950/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeOnBackdrop(event, 'onlineModal')">
-    <div class="bg-cream-50 border border-brass-400/50 rounded-2xl max-w-3xl w-full max-h-[88vh] shadow-2xl overflow-hidden flex flex-col">
+  <div id="onlineModal" class="fixed inset-0 z-50 hidden bg-wood-950/60 backdrop-blur-xs flex items-start justify-center p-4 pt-6 sm:pt-10 overflow-y-auto" onclick="closeOnBackdrop(event, 'onlineModal')">
+    <div class="bg-cream-50 border border-brass-400/50 rounded-2xl max-w-3xl w-full max-h-[90dvh] shadow-2xl overflow-hidden flex flex-col">
       <div class="bg-wood-900 text-cream-50 px-5 py-3.5 flex items-center justify-between border-b border-brass-400/40 shrink-0">
         <div>
           <h3 class="font-serif text-lg font-bold">Hệ thống trực tuyến & Chia sẻ (Giai đoạn 4)</h3>
