@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gia Phả Việt Nam — v35 (Lỗi MM)</title>
+  <title>Gia Phả Việt Nam — v36 (Thẻ dọc gọn & Tối ưu chiều ngang)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -178,7 +178,7 @@
           <div class="flex items-center gap-2 min-w-0">
             <h1 id="familyTitle" onclick="openRenameModal()" title="Nhấn để đổi tên gia phả"
                 class="cursor-pointer font-serif text-base sm:text-lg font-bold tracking-wide text-cream-50 hover:text-brass-400 truncate transition flex items-center gap-1.5">
-              <span id="familyTitleText">Gia Phả Việt Nam — v35</span>
+              <span id="familyTitleText">Gia Phả Việt Nam — v36</span>
               <span class="text-xs text-brass-400/80 font-sans">✎</span>
             </h1>
             <button onclick="openRenameModal()"
@@ -245,7 +245,7 @@
     <aside id="sidebarPanel" class="hidden lg:flex w-full lg:w-60 xl:w-72 shrink-0 bg-cream-100 border-b lg:border-b-0 lg:border-r border-cream-300 flex-col max-h-[50dvh] lg:max-h-full lg:h-full overflow-hidden z-20">
       <div class="p-3.5 space-y-2.5 border-b border-cream-300 bg-cream-100">
         <div class="relative">
-          <input id="searchInput" name="member_search_query" autocomplete="off" type="text" placeholder="Tìm tên, năm sinh, ghi chú, mã ID..."
+          <input id="searchInput" type="text" placeholder="Tìm tên, năm sinh, ghi chú, mã ID..."
             class="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-cream-300 text-sm text-wood-900 placeholder:text-wood-600/60 focus:outline-none focus:ring-2 focus:ring-brass-500" />
           <span class="absolute left-3 top-2.5 text-wood-600 text-sm">🔍</span>
         </div>
@@ -761,7 +761,7 @@
     let branchInfos = {};
 
     const DEFAULT_META = {
-      familyName: 'Gia Phả Việt Nam — v35 (Tộc Phả Tương Tác)',
+      familyName: 'Gia Phả Việt Nam — v36 (Tộc Phả Tương Tác)',
       subtitle: 'GitHub Pages Full màn hình • Tự đồng bộ Drive',
       emblem: '譜',
     };
@@ -2740,8 +2740,6 @@
                   action: 'uploadAvatar',
                   pin: cloudConfig.key,
                   memberId,
-                  mimeType: 'image/jpeg',
-                  fileName: `${memberId}.jpg`,
                   base64Data: dataUrl,
                 }),
               });
@@ -3022,7 +3020,7 @@
     const STORAGE_LOGS_KEY = 'vietnam_family_tree_v13_logs';
 
     // Thay YOUR_DEPLOYMENT_ID bằng URL /exec của bản triển khai Apps Script
-    const DEFAULT_CLOUD_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxka2uscss2MwRUqdf55WY_t4B6fZJBrDW3g76WntTz6VxIr7WnxeRKUVFyVwk9Ysl4/exec';
+    const DEFAULT_CLOUD_ENDPOINT = 'https://script.google.com/macros/s/AKfycbym_uB2txXTA5V9IT6SkwrIjiHpveKxCHDHite_NOIMQv_YRAyJDDryOTxhZmPI1mTHbg/exec';
 
     let authSession = { user: 'Khách', role: 'viewer', pin: '', allowedBranches: [] };
     let cloudConfig = { url: '', key: '', lastSync: '' };
@@ -3338,13 +3336,67 @@
       }
     }
 
-    function saveCloudConfig() {
-      cloudConfig.url = document.getElementById('p4CloudUrl').value.trim();
-      cloudConfig.key = document.getElementById('p4CloudKey').value.trim();
-      try { localStorage.setItem(STORAGE_CLOUD_KEY, JSON.stringify(cloudConfig)); } catch (_) {}
-      startAutoPullFromDrive();
-      showToast('Đã lưu cấu hình & bật tự động tải từ Drive.');
+    function validateCloudEndpoint(value) {
+      const raw = String(value || '').trim();
+      if (!raw) throw new Error('Vui lòng nhập Endpoint URL.');
+      let parsed;
+      try { parsed = new URL(raw); } catch (_) { throw new Error('Endpoint URL không hợp lệ.'); }
+      if (!['https:', 'http:'].includes(parsed.protocol)) throw new Error('Endpoint phải bắt đầu bằng https:// hoặc http://.');
+      if (parsed.protocol !== 'https:' && location.protocol === 'https:') throw new Error('Trang đang chạy HTTPS; Endpoint cần dùng HTTPS để tránh bị trình duyệt chặn.');
+      return parsed.href;
     }
+
+    function saveCloudConfig() {
+      try {
+        cloudConfig.url = validateCloudEndpoint(document.getElementById('p4CloudUrl').value);
+        cloudConfig.key = document.getElementById('p4CloudKey').value.trim();
+        localStorage.setItem(STORAGE_CLOUD_KEY, JSON.stringify(cloudConfig));
+        startAutoPullFromDrive();
+        showToast('Đã lưu cấu hình đồng bộ.');
+      } catch (err) {
+        showToast('Không thể lưu cấu hình: ' + err.message);
+        const status = document.getElementById('p4CloudStatus');
+        if (status) status.textContent = 'Cấu hình chưa được lưu: ' + err.message;
+      }
+    }
+
+    async function testCloudConnection() {
+      const status = document.getElementById('p4CloudStatus');
+      try {
+        const endpoint = validateCloudEndpoint(document.getElementById('p4CloudUrl').value);
+        if (status) status.textContent = 'Đang kiểm tra Endpoint...';
+        const sep = endpoint.includes('?') ? '&' : '?';
+        const response = await fetch(`${endpoint}${sep}action=health&_t=${Date.now()}`, { cache: 'no-store' });
+        if (!response.ok) throw new Error(`Máy chủ trả về HTTP ${response.status}.`);
+        const result = await response.json();
+        if (!result || result.ok !== true || result.service !== 'GiaPhaVietnam') {
+          throw new Error('Endpoint phản hồi nhưng không nhận diện được Apps Script Gia Phả Việt Nam v36.');
+        }
+        cloudConfig.url = endpoint;
+        cloudConfig.key = document.getElementById('p4CloudKey').value.trim();
+        localStorage.setItem(STORAGE_CLOUD_KEY, JSON.stringify(cloudConfig));
+        if (status) status.textContent = `Kết nối thành công • ${result.version || 'Apps Script'} • ${result.serverTime || ''}`;
+        showToast('Kết nối Apps Script thành công.');
+      } catch (err) {
+        if (status) status.textContent = 'Kiểm tra kết nối thất bại: ' + err.message;
+        showToast('Không kết nối được: ' + err.message);
+      }
+    }
+
+    // Đồng bộ cấu hình giữa các tab cùng hồ sơ trình duyệt/origin.
+    // Tab ẩn danh và tab thường có vùng lưu trữ tách biệt nên không thể tự chia sẻ cấu hình.
+    window.addEventListener('storage', (event) => {
+      if (event.key !== STORAGE_CLOUD_KEY || !event.newValue) return;
+      try {
+        const next = JSON.parse(event.newValue);
+        if (!next || typeof next !== 'object') return;
+        cloudConfig = { ...cloudConfig, ...next };
+        const urlInput = document.getElementById('p4CloudUrl');
+        const keyInput = document.getElementById('p4CloudKey');
+        if (urlInput) urlInput.value = cloudConfig.url || '';
+        if (keyInput) keyInput.value = cloudConfig.key || '';
+      } catch (_) {}
+    });
 
     let _confirmResolver = null;
     function confirmDialog(message, title = 'Xác nhận thao tác', okText = 'Xác nhận', danger = true) {
@@ -3532,7 +3584,7 @@
       const statusEl = document.getElementById('p4CloudStatus');
       if (isAuto && statusEl) statusEl.textContent = `Đang tự động đẩy dữ liệu lên Drive...`;
       try {
-        const snapshot = { version: 'v35', metadata: familyMeta, currentRootId, branchInfos, members };
+        const snapshot = { version: 'v36', metadata: familyMeta, currentRootId, branchInfos, members };
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -3540,8 +3592,6 @@
             action: 'saveSnapshot',
             pin,
             actor: authSession.user || 'Admin',
-            mimeType: 'application/json',
-            fileName: 'data.json',
             branchInfos,
             payload: snapshot,
           }),
@@ -4207,11 +4257,11 @@
         <!-- Tab 2: Lưu trữ trực tuyến -->
         <div id="p4PanelCloud" class="hidden space-y-4">
           <div class="p-4 rounded-xl bg-white border border-cream-300 space-y-3">
-            <div class="font-bold text-wood-950">Cấu hình đồng bộ đám mây (REST / JSONBin / Webhook)</div>
+            <div class="font-bold text-wood-950">Cấu hình đồng bộ đám mây (Apps Script / REST / JSONBin / Webhook)</div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label class="block text-xs font-semibold text-wood-700 mb-1">Endpoint URL</label>
-                <input id="p4CloudUrl" name="cloud_endpoint_url" type="url" autocomplete="off" spellcheck="false" class="w-full px-3 py-2 rounded-lg bg-cream-50 border border-cream-300 text-xs" placeholder="https://api.example.com/giapha" />
+                <input id="p4CloudUrl" class="w-full px-3 py-2 rounded-lg bg-cream-50 border border-cream-300 text-xs" placeholder="https://script.google.com/macros/s/.../exec" />
               </div>
               <div>
                 <label class="block text-xs font-semibold text-wood-700 mb-1">API Key / Bearer Token (tùy chọn)</label>
@@ -4220,6 +4270,7 @@
             </div>
             <div class="flex flex-wrap gap-2">
               <button onclick="saveCloudConfig()" class="px-3.5 py-2 rounded-lg bg-cream-200 hover:bg-cream-300 text-wood-900 text-xs font-semibold">Lưu cấu hình</button>
+              <button onclick="testCloudConnection()" class="px-3.5 py-2 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-semibold">Kiểm tra kết nối</button>
               <button onclick="pushCloudSnapshot()" class="px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">Đẩy dữ liệu lên (PUT/POST)</button>
               <button onclick="pullCloudSnapshot()" class="px-3.5 py-2 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold">Tải dữ liệu về (GET)</button>
               <button onclick="clearLocalCacheAndPullCloud()" class="px-3.5 py-2 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-semibold">Xóa cache &amp; Tải lại từ Drive</button>
