@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gia Phả Việt Nam — v32 (Endpoint mặc định & Trạng thái PIN)</title>
+  <title>Gia Phả Việt Nam — v34 (Endpoint mặc định & Trạng thái PIN)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -74,6 +74,17 @@
     .node-card:hover {
       transform: translateY(-2px);
       box-shadow: 0 10px 24px -10px rgba(45, 30, 22, 0.35);
+    }
+    #treeViewport {
+      touch-action: none;
+    }
+    .tree-children {
+      gap: 10px;
+    }
+    @media (min-width: 640px) {
+      .tree-children {
+        gap: 18px;
+      }
     }
     .tree-connector-svg {
       position: absolute;
@@ -167,7 +178,7 @@
           <div class="flex items-center gap-2 min-w-0">
             <h1 id="familyTitle" onclick="openRenameModal()" title="Nhấn để đổi tên gia phả"
                 class="cursor-pointer font-serif text-base sm:text-lg font-bold tracking-wide text-cream-50 hover:text-brass-400 truncate transition flex items-center gap-1.5">
-              <span id="familyTitleText">Gia Phả Việt Nam — v32</span>
+              <span id="familyTitleText">Gia Phả Việt Nam — v34</span>
               <span class="text-xs text-brass-400/80 font-sans">✎</span>
             </h1>
             <button onclick="openRenameModal()"
@@ -304,7 +315,7 @@
         </div>
 
         <div id="treeViewport" class="relative flex-1 canvas-grid overflow-hidden cursor-grab active:cursor-grabbing select-none">
-          <div id="treeStage" class="inline-block min-w-full p-10 origin-top-left" style="transform: translate(0px, 0px) scale(1);">
+          <div id="treeStage" class="inline-block p-4 sm:p-8 origin-top-left" style="transform: translate(0px, 0px) scale(1);">
             <div id="treeContainer" class="relative flex justify-center"></div>
           </div>
 
@@ -750,7 +761,7 @@
     let branchInfos = {};
 
     const DEFAULT_META = {
-      familyName: 'Gia Phả Việt Nam — v32 (Tộc Phả Tương Tác)',
+      familyName: 'Gia Phả Việt Nam — v34 (Tộc Phả Tương Tác)',
       subtitle: 'GitHub Pages Full màn hình • Tự đồng bộ Drive',
       emblem: '譜',
     };
@@ -1157,6 +1168,10 @@
         }
       }
       renderTree();
+      requestAnimationFrame(() => {
+        drawCurvedArrows();
+        fitTreeToViewport(false);
+      });
     }
 
     function expandAllLoaded() {
@@ -1204,7 +1219,7 @@
 
         const spouseHtml = spouses.slice(0, 2).map(sp => `
           <div onclick="event.stopPropagation(); openProfile('${escapeJs(sp.id)}')" oncontextmenu="openTreeContextMenu(event, '${escapeJs(sp.id)}')"
-               class="node-card cursor-pointer px-3 py-2 rounded-xl bg-cream-100 border border-brass-400/70 min-w-[155px] max-w-[195px]">
+               class="node-card cursor-pointer px-3 py-2 rounded-xl bg-cream-100 border border-brass-400/70 min-w-[126px] sm:min-w-[165px] max-w-[155px] sm:max-w-[190px]">
             <div class="flex items-center gap-2">
               ${renderAvatarHtml(sp, 'w-8 h-8', 'text-xs')}
               <div class="min-w-0 flex-1">
@@ -1220,7 +1235,7 @@
         `).join('');
 
         const kidsHtml = (isExpanded && kids.length > 0) ? `
-          <div class="tree-children pt-10 flex items-start justify-center gap-5" data-parent-id="${escapeHtml(person.id)}">
+          <div class="tree-children pt-9 flex items-start justify-center" data-parent-id="${escapeHtml(person.id)}">
             ${kids.map((kidId) => `
               <div class="tree-child-slot relative flex flex-col items-center" data-child-id="${escapeHtml(kidId)}">
                 ${buildNodeHtml(kidId, depth + 1)}
@@ -1233,7 +1248,7 @@
           <div class="tree-node-unit relative flex flex-col items-center" data-node-id="${escapeHtml(person.id)}">
             <div class="flex items-center gap-1.5">
               <div data-card-for="${escapeHtml(person.id)}" onclick="openProfile('${escapeJs(person.id)}')" oncontextmenu="openTreeContextMenu(event, '${escapeJs(person.id)}')"
-                   class="node-card cursor-pointer px-3.5 py-2.5 rounded-xl bg-white border-2 ${borderAccent} shadow-sm min-w-[195px] max-w-[240px]">
+                   class="node-card cursor-pointer px-3.5 py-2.5 rounded-xl bg-white border-2 ${borderAccent} shadow-sm min-w-[146px] sm:min-w-[190px] max-w-[185px] sm:max-w-[235px]">
                 <div class="flex items-center gap-2.5">
                   ${renderAvatarHtml(person, 'w-10 h-10', 'text-sm')}
                   <div class="min-w-0 flex-1">
@@ -1446,7 +1461,7 @@
       const prevScale = viewState.scale || 1;
       const nextScale = targetScale === null
         ? prevScale
-        : Math.max(0.35, Math.min(1.8, Number(targetScale.toFixed(2))));
+        : Math.max(0.2, Math.min(1.8, Number(targetScale.toFixed(2))));
 
       const anchorX = clientX - rect.left;
       const anchorY = clientY - rect.top;
@@ -1465,7 +1480,7 @@
 
     function setZoomAtPoint(targetScale, clientX, clientY) {
       const vp = document.getElementById('treeViewport');
-      const clampedScale = Math.max(0.35, Math.min(1.8, Number(targetScale.toFixed(2))));
+      const clampedScale = Math.max(0.2, Math.min(1.8, Number(targetScale.toFixed(2))));
       const prevScale = viewState.scale || 1;
       if (clampedScale === prevScale) return;
 
@@ -1493,11 +1508,32 @@
       setZoomAtPoint((viewState.scale || 1) + delta, cx, cy);
     }
 
+    function fitTreeToViewport(smooth = false) {
+      const vp = document.getElementById('treeViewport');
+      const container = document.getElementById('treeContainer');
+      if (!vp || !container) return;
+
+      const vpRect = vp.getBoundingClientRect();
+      const contentW = container.offsetWidth || container.scrollWidth;
+      const contentH = container.offsetHeight || container.scrollHeight;
+      if (!vpRect.width || !vpRect.height || !contentW) return;
+
+      const padX = window.innerWidth < 640 ? 24 : 64;
+      const padY = window.innerWidth < 640 ? 48 : 72;
+      const availW = Math.max(180, vpRect.width - padX);
+      const availH = Math.max(180, vpRect.height - padY);
+
+      const fitScale = Math.min(1, availW / contentW, availH / contentH);
+      const scale = Math.max(0.2, Math.min(1.8, Number(fitScale.toFixed(2))));
+
+      viewState.scale = scale;
+      viewState.x = Math.round((vpRect.width - contentW * scale) / 2);
+      viewState.y = Math.max(12, Math.round(window.innerWidth < 640 ? 14 : 24));
+      applyTransform(smooth);
+    }
+
     function resetView() {
-      viewState.scale = 1;
-      viewState.x = 0;
-      viewState.y = 0;
-      applyTransform();
+      fitTreeToViewport(true);
     }
 
     function setupPanZoom() {
@@ -1547,6 +1583,71 @@
         if (e.target.closest('button') || e.target.closest('.node-card')) return;
         centerAtClientPoint(e.clientX, e.clientY, null);
       });
+
+      let pinchDist0 = 0;
+      let pinchScale0 = 1;
+      let pinchAnchorContent = null;
+
+      const touchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+      vp.addEventListener('touchstart', (e) => {
+        if (e.target.closest('button') || e.target.closest('.node-card')) return;
+        const stage = document.getElementById('treeStage');
+        if (stage) stage.style.transition = 'none';
+
+        if (e.touches.length === 1) {
+          viewState.dragging = true;
+          pinchDist0 = 0;
+          pinchAnchorContent = null;
+          viewState.startX = e.touches[0].clientX - viewState.x;
+          viewState.startY = e.touches[0].clientY - viewState.y;
+        } else if (e.touches.length === 2) {
+          viewState.dragging = false;
+          pinchDist0 = touchDist(e.touches[0], e.touches[1]);
+          pinchScale0 = viewState.scale || 1;
+          const rect = vp.getBoundingClientRect();
+          const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
+          const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
+          pinchAnchorContent = {
+            x: (midX - viewState.x) / pinchScale0,
+            y: (midY - viewState.y) / pinchScale0,
+          };
+        }
+      }, { passive: false });
+
+      vp.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1 && viewState.dragging) {
+          e.preventDefault();
+          viewState.x = e.touches[0].clientX - viewState.startX;
+          viewState.y = e.touches[0].clientY - viewState.startY;
+          applyTransform();
+        } else if (e.touches.length === 2 && pinchDist0 > 0 && pinchAnchorContent) {
+          e.preventDefault();
+          const dist = touchDist(e.touches[0], e.touches[1]);
+          const nextScale = Math.max(0.2, Math.min(1.8, Number((pinchScale0 * (dist / pinchDist0)).toFixed(2))));
+          const rect = vp.getBoundingClientRect();
+          const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
+          const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
+          viewState.scale = nextScale;
+          viewState.x = midX - pinchAnchorContent.x * nextScale;
+          viewState.y = midY - pinchAnchorContent.y * nextScale;
+          applyTransform();
+        }
+      }, { passive: false });
+
+      vp.addEventListener('touchend', (e) => {
+        if (e.touches.length === 0) {
+          viewState.dragging = false;
+          pinchDist0 = 0;
+          pinchAnchorContent = null;
+        } else if (e.touches.length === 1) {
+          pinchDist0 = 0;
+          pinchAnchorContent = null;
+          viewState.dragging = true;
+          viewState.startX = e.touches[0].clientX - viewState.x;
+          viewState.startY = e.touches[0].clientY - viewState.y;
+        }
+      }, { passive: false });
     }
 
     function formatBirthOrderLabel(order, gender = 'M', isOnlyChild = false) {
@@ -3423,7 +3524,7 @@
       const statusEl = document.getElementById('p4CloudStatus');
       if (isAuto && statusEl) statusEl.textContent = `Đang tự động đẩy dữ liệu lên Drive...`;
       try {
-        const snapshot = { version: 'v32', metadata: familyMeta, currentRootId, branchInfos, members };
+        const snapshot = { version: 'v34', metadata: familyMeta, currentRootId, branchInfos, members };
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -3588,7 +3689,7 @@
     function exportFullBackupSnapshot() {
       const snapshot = {
         exportedAt: new Date().toISOString(),
-        version: 'v32',
+        version: 'v34',
         metadata: familyMeta,
         currentRootId,
         branchInfos,
