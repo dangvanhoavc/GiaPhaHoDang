@@ -242,7 +242,7 @@
   <!-- Nội dung chính -->
   <main class="flex-1 min-h-0 flex flex-col lg:flex-row max-w-[1600px] w-full mx-auto overflow-hidden relative">
     <!-- Cột trái: Tìm kiếm & Lọc danh sách -->
-    <aside id="sidebarPanel" class="hidden lg:flex w-full lg:w-80 xl:w-96 shrink-0 bg-cream-100 border-b lg:border-b-0 lg:border-r border-cream-300 flex-col max-h-[50dvh] lg:max-h-full lg:h-full overflow-hidden z-20">
+    <aside id="sidebarPanel" class="hidden lg:flex w-full lg:w-60 xl:w-72 shrink-0 bg-cream-100 border-b lg:border-b-0 lg:border-r border-cream-300 flex-col max-h-[50dvh] lg:max-h-full lg:h-full overflow-hidden z-20">
       <div class="p-3.5 space-y-2.5 border-b border-cream-300 bg-cream-100">
         <div class="relative">
           <input id="searchInput" type="text" placeholder="Tìm tên, năm sinh, ghi chú, mã ID..."
@@ -250,15 +250,15 @@
           <span class="absolute left-3 top-2.5 text-wood-600 text-sm">🔍</span>
         </div>
 
-        <div class="grid grid-cols-3 gap-2">
-          <select id="filterBranch" class="px-2 py-1.5 rounded-lg bg-white border border-cream-300 text-xs text-wood-900 focus:outline-none focus:ring-2 focus:ring-brass-500">
-            <option value="">Tất cả chi/phái</option>
+        <div class="grid grid-cols-3 gap-1.5">
+          <select id="filterBranch" class="px-1.5 py-1.5 rounded-lg bg-white border border-cream-300 text-[11px] text-wood-900 min-w-0 focus:outline-none focus:ring-2 focus:ring-brass-500">
+            <option value="">Chi/phái</option>
           </select>
-          <select id="filterGen" class="px-2 py-1.5 rounded-lg bg-white border border-cream-300 text-xs text-wood-900 focus:outline-none focus:ring-2 focus:ring-brass-500">
+          <select id="filterGen" class="px-1.5 py-1.5 rounded-lg bg-white border border-cream-300 text-[11px] text-wood-900 min-w-0 focus:outline-none focus:ring-2 focus:ring-brass-500">
             <option value="">Mọi đời</option>
           </select>
-          <input id="filterYear" type="number" placeholder="Năm sinh"
-            class="px-2 py-1.5 rounded-lg bg-white border border-cream-300 text-xs text-wood-900 placeholder:text-wood-600/60 focus:outline-none focus:ring-2 focus:ring-brass-500" />
+          <input id="filterYear" type="number" placeholder="Năm"
+            class="px-1.5 py-1.5 rounded-lg bg-white border border-cream-300 text-[11px] text-wood-900 min-w-0 placeholder:text-wood-600/60 focus:outline-none focus:ring-2 focus:ring-brass-500" />
         </div>
 
         <div class="flex items-center justify-between text-xs text-wood-700 pt-0.5">
@@ -1075,7 +1075,7 @@
       const gens = [...new Set(members.map(m => m.generation).filter(Boolean))].sort((a, b) => a - b);
 
       const branchSel = document.getElementById('filterBranch');
-      branchSel.innerHTML = '<option value="">Tất cả chi/phái</option>' +
+      branchSel.innerHTML = '<option value="">Chi/phái</option>' +
         branches.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
 
       const genSel = document.getElementById('filterGen');
@@ -1169,8 +1169,8 @@
       }
       renderTree();
       requestAnimationFrame(() => {
-        drawCurvedArrows();
         fitTreeToViewport(false);
+        requestAnimationFrame(drawCurvedArrows);
       });
     }
 
@@ -1358,13 +1358,17 @@
       container.querySelectorAll('svg.tree-connector-svg').forEach(el => el.remove());
 
       const cRect = container.getBoundingClientRect();
-      if (!cRect.width || !cRect.height) return;
+      const baseW = container.offsetWidth || container.scrollWidth;
+      const baseH = container.offsetHeight || container.scrollHeight;
+      if (!cRect.width || !cRect.height || !baseW || !baseH) return;
 
-      const scale = viewState.scale || 1;
+      const scale = (cRect.width / baseW) || viewState.scale || 1;
       const svgNS = 'http://www.w3.org/2000/svg';
       const svg = document.createElementNS(svgNS, 'svg');
       svg.classList.add('tree-connector-svg');
-      svg.setAttribute('viewBox', `0 0 ${container.offsetWidth} ${container.offsetHeight}`);
+      svg.style.width = `${baseW}px`;
+      svg.style.height = `${baseH}px`;
+      svg.setAttribute('viewBox', `0 0 ${baseW} ${baseH}`);
 
       const defs = document.createElementNS(svgNS, 'defs');
       svg.appendChild(defs);
@@ -1444,9 +1448,15 @@
       document.getElementById('zoomLabel').textContent = `${Math.round(viewState.scale * 100)}%`;
       if (smooth) {
         clearTimeout(applyTransform._t);
-        applyTransform._t = setTimeout(() => {
-          if (stage) stage.style.transition = 'none';
-        }, 280);
+        const onEnd = () => {
+          if (stage) {
+            stage.style.transition = 'none';
+            stage.removeEventListener('transitionend', onEnd);
+          }
+          requestAnimationFrame(drawCurvedArrows);
+        };
+        stage.addEventListener('transitionend', onEnd, { once: true });
+        applyTransform._t = setTimeout(onEnd, 300);
       }
     }
 
@@ -4031,7 +4041,10 @@
       document.getElementById('treeViewport')?.addEventListener('scroll', hideTreeContextMenu, { passive: true });
 
       window.addEventListener('resize', () => {
-        if (activeTab === 'tree') requestAnimationFrame(drawCurvedArrows);
+        if (activeTab === 'tree') requestAnimationFrame(() => {
+          drawCurvedArrows();
+          fitTreeToViewport(false);
+        });
       });
 
       document.getElementById('fGen')?.addEventListener('change', () => {
