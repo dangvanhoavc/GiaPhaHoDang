@@ -271,7 +271,7 @@
               Về gốc
             </button>
 
-            <label class="text-xs font-medium text-wood-700 ml-1">Chế độ cây:</label>
+            <label class="text-xs font-medium text-wood-700 ml-1">Xem:</label>
             <select id="treeModeSelect" class="px-2.5 py-1.5 rounded-lg bg-cream-50 border border-cream-300 text-xs sm:text-sm text-wood-900">
               <option value="descendants" selected>Cây hậu duệ</option>
               <option value="ancestors">Cây tổ tiên</option>
@@ -293,13 +293,7 @@
             </label>
           </div>
 
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button onclick="collapseToDefault()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-cream-100 hover:bg-cream-200 border border-cream-300 text-wood-900">
-              Mặc định
-            </button>
-            <button onclick="expandAllLoaded()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-cream-100 hover:bg-cream-200 border border-cream-300 text-wood-900">
-              Mở nhánh đã tải
-            </button>
+          <div class="flex flex-wrap items-center gap-1.5">            
             <div class="flex items-center bg-cream-100 border border-cream-300 rounded-lg overflow-hidden ml-1">
               <button onclick="adjustZoom(-0.12)" class="px-2.5 py-1.5 text-xs font-bold hover:bg-cream-200" title="Thu nhỏ">−</button>
               <span id="zoomLabel" class="px-2 text-xs font-medium text-wood-800">100%</span>
