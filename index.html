@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gia Phả Việt Nam — v31 (Căn giữa hộp xác nhận)</title>
+  <title>Gia Phả Việt Nam — v32 (Endpoint mặc định & Trạng thái PIN)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -167,7 +167,7 @@
           <div class="flex items-center gap-2 min-w-0">
             <h1 id="familyTitle" onclick="openRenameModal()" title="Nhấn để đổi tên gia phả"
                 class="cursor-pointer font-serif text-base sm:text-lg font-bold tracking-wide text-cream-50 hover:text-brass-400 truncate transition flex items-center gap-1.5">
-              <span id="familyTitleText">Gia Phả Việt Nam — v31 (Căn giữa hộp xác nhận)</span>
+              <span id="familyTitleText">Gia Phả Việt Nam — v32</span>
               <span class="text-xs text-brass-400/80 font-sans">✎</span>
             </h1>
             <button onclick="openRenameModal()"
@@ -276,7 +276,7 @@
             </button>
 
             <label class="text-xs font-medium text-wood-700 ml-1">Chế độ cây:</label>
-            <select id="treeModeSelect" class="px-2 py-1.5 rounded-lg bg-cream-50 border border-cream-300 text-xs sm:text-sm text-wood-900">
+            <select id="treeModeSelect" class="px-2.5 py-1.5 rounded-lg bg-cream-50 border border-cream-300 text-xs sm:text-sm text-wood-900">
               <option value="descendants" selected>Cây hậu duệ</option>
               <option value="ancestors">Cây tổ tiên</option>
               <option value="full">Cây đầy đủ</option>
@@ -284,7 +284,7 @@
             </select>
 
             <label class="text-xs font-medium text-wood-700 ml-1">Mở mặc định:</label>
-            <select id="defaultDepthSelect" class="px-2 py-1.5 rounded-lg bg-cream-50 border border-cream-300 text-xs sm:text-sm text-wood-900">
+            <select id="defaultDepthSelect" class="px-2.5 py-1.5 rounded-lg bg-cream-50 border border-cream-300 text-xs sm:text-sm text-wood-900">
               <option value="2">Đời 1–2</option>
               <option value="3" selected>Đời 1–3</option>
               <option value="4">Đời 1–4</option>
@@ -428,10 +428,7 @@
         <button onclick="closeModal('profileModal')" class="no-print text-cream-200 hover:text-white text-xl leading-none px-2">✕</button>
       </div>
 
-      <!-- Phần thông tin cơ bản cố định trên form -->
       <div id="profileFixedHeader" class="px-5 pt-4 pb-3 bg-cream-50 border-b border-cream-300 shrink-0 space-y-3 text-sm"></div>
-
-      <!-- Phần nội dung tiểu sử (ghi chú) cuộn độc lập -->
       <div id="profileBody" class="px-5 py-4 space-y-3 flex-1 min-h-0 overflow-y-auto custom-scroll text-sm"></div>
 
       <div class="no-print px-5 py-3.5 bg-cream-100 border-t border-cream-300 flex flex-wrap items-center justify-between gap-2 shrink-0">
@@ -659,7 +656,6 @@
         <button onclick="closeModal('ioModal')" class="text-cream-200 hover:text-white text-xl leading-none px-2">✕</button>
       </div>
       <div class="p-5 space-y-4 text-sm max-h-[80dvh] overflow-y-auto custom-scroll">
-        <!-- Khu vực Excel -->
         <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2.5">
           <div class="text-xs font-bold uppercase tracking-wider text-emerald-900">Excel (.xlsx, .xls, .csv)</div>
           <div class="flex flex-wrap gap-2">
@@ -679,7 +675,6 @@
           </p>
         </div>
 
-        <!-- Khu vực JSON & Đặt lại -->
         <div class="flex flex-wrap gap-2">
           <button onclick="downloadJSON()" class="px-3.5 py-2 rounded-xl bg-wood-900 text-cream-50 text-xs font-medium">
             Xuất JSON (data.json)
@@ -757,8 +752,8 @@
     let branchInfos = {};
 
     const DEFAULT_META = {
-      familyName: 'Gia Phả Việt Nam — v31 (Tộc Phả Tương Tác)',
-      subtitle: 'Hỗ trợ iframe Google Sites • Xóa cache & Tải lại Drive',
+      familyName: 'Gia Phả Việt Nam — v32 (Tộc Phả Tương Tác)',
+      subtitle: 'GitHub Pages Full màn hình • Tự đồng bộ Drive',
       emblem: '譜',
     };
 
@@ -797,7 +792,7 @@
 
     function detectCycleEdges() {
       const cycles = new Set();
-      const state = new Map(); // 0=unvisited, 1=visiting, 2=visited
+      const state = new Map();
       const stack = [];
       const dfs = (id) => {
         state.set(id, 1);
@@ -980,21 +975,40 @@
         const res = await fetch('./data.json?v=' + Date.now(), { cache: 'no-store' });
         if (res.ok) {
           const json = await res.json();
-          const { meta, list } = parseImportedPayload(json);
+          const { meta, list, branchInfos: impB, currentRootId: impR } = parseImportedPayload(json);
           if (Array.isArray(list) && list.length > 0) {
             if (meta) familyMeta = { ...DEFAULT_META, ...meta };
+            if (impB) branchInfos = { ...branchInfos, ...impB };
             members = list;
-            currentRootId = members[0].id;
+            currentRootId = (impR && members.some(m => m.id === impR)) ? impR : members[0].id;
             return;
           }
         }
       } catch (_) {}
 
+      const bootUrl = (cloudConfig?.url || DEFAULT_CLOUD_ENDPOINT || '').trim();
+      if (bootUrl && !bootUrl.includes('YOUR_DEPLOYMENT_ID')) {
+        try {
+          const sep = bootUrl.includes('?') ? '&' : '?';
+          const res = await fetch(`${bootUrl}${sep}_t=${Date.now()}`, { cache: 'no-store' });
+          if (res.ok) {
+            const json = await res.json();
+            const { meta, list, branchInfos: impB, currentRootId: impR } = parseImportedPayload(json);
+            if (Array.isArray(list) && list.length > 0) {
+              if (meta) familyMeta = { ...DEFAULT_META, ...meta };
+              if (impB) branchInfos = { ...branchInfos, ...impB };
+              members = list;
+              currentRootId = (impR && members.some(m => m.id === impR)) ? impR : members[0].id;
+              return;
+            }
+          }
+        } catch (_) {}
+      }
+
       members = createStarterData();
       currentRootId = members[0].id;
       saveToStorage();
     }
-
 
     function toggleSidebar() {
       const panel = document.getElementById('sidebarPanel');
@@ -1413,8 +1427,6 @@
       container.prepend(svg);
     }
 
-    let panAnimFrame = null;
-
     function applyTransform(smooth = false) {
       const stage = document.getElementById('treeStage');
       if (!stage) return;
@@ -1441,7 +1453,6 @@
       const anchorX = clientX - rect.left;
       const anchorY = clientY - rect.top;
 
-      // Tọa độ nội dung tại vị trí chuột hiện tại
       const contentX = (anchorX - viewState.x) / prevScale;
       const contentY = (anchorY - viewState.y) / prevScale;
 
@@ -1465,7 +1476,6 @@
         const anchorX = clientX - rect.left;
         const anchorY = clientY - rect.top;
 
-        // Tọa độ nội dung hiện tại dưới con trỏ chuột
         const contentX = (anchorX - viewState.x) / prevScale;
         const contentY = (anchorY - viewState.y) / prevScale;
 
@@ -1521,14 +1531,12 @@
         setZoomAtPoint(nextScale, e.clientX, e.clientY);
       }, { passive: false });
 
-      // Nhấp đúp lên nền trống: đưa điểm dưới chuột về giữa màn hình và phóng to nhẹ (hoặc đặt lại nếu đã phóng lớn)
       vp.addEventListener('dblclick', (e) => {
         if (e.target.closest('button')) return;
         const nextScale = viewState.scale < 1.35 ? Math.min(1.8, viewState.scale + 0.35) : 1;
         centerAtClientPoint(e.clientX, e.clientY, nextScale);
       });
 
-      // Chuột giữa hoặc Shift + Click lên nền trống: kéo điểm dưới chuột về đúng trung tâm màn hình
       vp.addEventListener('auxclick', (e) => {
         if (e.button !== 1) return;
         if (e.target.closest('button')) return;
@@ -1543,8 +1551,7 @@
       });
     }
 
-
-        function formatBirthOrderLabel(order, gender = 'M', isOnlyChild = false) {
+    function formatBirthOrderLabel(order, gender = 'M', isOnlyChild = false) {
       const n = Number(order);
       if (!n || n < 1) return '';
       if (isOnlyChild) return 'Con một';
@@ -1564,7 +1571,6 @@
           if (seen.has(kidId)) continue;
           const cand = memberMap.get(kidId);
           if (!cand) continue;
-          // Anh/chị/em ruột: cùng cha hoặc cùng mẹ (nếu có cả cha lẫn mẹ ở cả hai thì trùng ít nhất 1, hoặc đúng cả hai nếu cùng khai)
           const sameFather = person.fatherId && cand.fatherId && person.fatherId === cand.fatherId;
           const sameMother = person.motherId && cand.motherId && person.motherId === cand.motherId;
           if (sameFather || sameMother) {
@@ -1986,7 +1992,6 @@
       }
 
       if (authSession.role === 'member') {
-        // Tự động gửi đề xuất lên Hàng chờ duyệt của Admin ngay khi Thành viên bấm Lưu
         submitMemberProposalToCloud(mode, record);
         return;
       }
@@ -2190,7 +2195,6 @@
           issues.push({ type: 'Thiếu liên kết mẹ', severity: 'warn', id: m.id, msg: `${m.name} (${m.id}) trỏ tới ID mẹ "${m.motherId}" không tồn tại.` });
         }
 
-        // Kiểm tra tuổi cha/mẹ so với con
         const childBirth = m.birthYear ? Number(m.birthYear) : null;
         if (childBirth) {
           const father = m.fatherId ? memberMap.get(m.fatherId) : null;
@@ -2213,7 +2217,6 @@
           }
         }
 
-        // Kiểm tra phối ngẫu: tự kết hôn, không tồn tại, không đối xứng
         const spouses = Array.isArray(m.spouses) ? m.spouses : [];
         const seenSp = new Set();
         for (const spId of spouses) {
@@ -2517,18 +2520,19 @@
     }
 
     function resetToSingleStarter() {
-      confirmDialog('Bạn có chắc muốn xóa toàn bộ danh sách hiện tại và đặt lại về 1 thành viên gốc (P0001)?', 'Đặt lại dữ liệu', 'Đặt lại', true).then(ok => { if (!ok) return;
-      members = createStarterData();
-      currentRootId = members[0].id;
-      rebuildIndexes();
-      saveToStorage();
-      applyFamilyMetadata();
-      populateSelectors();
-      renderSidebarList();
-      collapseToDefault();
-      renderAudit();
-      closeModal('ioModal');
-      showToast('Đã đặt lại dữ liệu về 1 thành viên gốc (P0001).');
+      confirmDialog('Bạn có chắc muốn xóa toàn bộ danh sách hiện tại và đặt lại về 1 thành viên gốc (P0001)?', 'Đặt lại dữ liệu', 'Đặt lại', true).then(ok => {
+        if (!ok) return;
+        members = createStarterData();
+        currentRootId = members[0].id;
+        rebuildIndexes();
+        saveToStorage();
+        applyFamilyMetadata();
+        populateSelectors();
+        renderSidebarList();
+        collapseToDefault();
+        renderAudit();
+        closeModal('ioModal');
+        showToast('Đã đặt lại dữ liệu về 1 thành viên gốc (P0001).');
       });
     }
 
@@ -2617,11 +2621,9 @@
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
           const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
 
-          // Hiển thị xem trước ngay lập tức
           document.getElementById('fAvatar').value = dataUrl;
           updateAvatarPreview();
 
-          // Nếu đã cấu hình Endpoint Apps Script thì tự động tải ảnh lên Google Drive để tránh phình data.json
           if (cloudConfig.url && cloudConfig.key) {
             try {
               showToast('Đang tải ảnh đại diện lên Google Drive...');
@@ -2643,9 +2645,7 @@
                 showToast('Đã tải ảnh lên Google Drive! Nhớ bấm "Lưu thành viên".');
                 return;
               }
-            } catch (_) {
-              // Rơi về base64 cục bộ nếu tải lên thất bại
-            }
+            } catch (_) {}
           }
           showToast('Đã nén ảnh đại diện (base64 cục bộ). Nhớ bấm "Lưu thành viên".');
         };
@@ -2661,7 +2661,6 @@
     function escapeJs(str) {
       return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     }
-
 
     function hideTreeContextMenu() {
       const menu = document.getElementById('treeContextMenu');
@@ -2828,7 +2827,6 @@
       setTimeout(() => document.getElementById('noteTextarea').focus(), 40);
     }
 
-
     function printProfileBio() {
       const p = memberMap.get(currentProfileId);
       if (!p) return;
@@ -2871,10 +2869,7 @@
           </table>
           <div class="bio-title">Tiểu sử & Ghi chú</div>
           <div class="bio-box">${safeNotes}</div>
-        
-
-        
-</body></html>
+        </body></html>
       `;
 
       const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword;charset=utf-8' });
@@ -2915,16 +2910,26 @@
       scheduleAutoPushToDrive(`Ghi chú ${p.name}`);
     }
 
-
-
-
     const STORAGE_AUTH_KEY = 'vietnam_family_tree_v13_auth';
     const STORAGE_CLOUD_KEY = 'vietnam_family_tree_v13_cloud';
     const STORAGE_LOGS_KEY = 'vietnam_family_tree_v13_logs';
 
+    // Thay YOUR_DEPLOYMENT_ID bằng URL /exec của bản triển khai Apps Script
+    const DEFAULT_CLOUD_ENDPOINT = 'https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec';
+
     let authSession = { user: 'Khách', role: 'viewer', pin: '', allowedBranches: [] };
     let cloudConfig = { url: '', key: '', lastSync: '' };
     let editLogs = [];
+
+    function setAuthStatus_(msg, ok = true) {
+      const el = document.getElementById('p4AuthStatus');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = ok
+        ? 'px-3 py-2 rounded-lg text-xs font-medium border bg-emerald-50 text-emerald-900 border-emerald-300'
+        : 'px-3 py-2 rounded-lg text-xs font-medium border bg-rose-50 text-rose-900 border-rose-300';
+      el.classList.remove('hidden');
+    }
 
     function loadPhase4State() {
       try {
@@ -2949,6 +2954,9 @@
       }
       if (params.get('endpoint')) {
         cloudConfig.url = decodeURIComponent(params.get('endpoint')).trim();
+      }
+      if (!cloudConfig.url && DEFAULT_CLOUD_ENDPOINT && !DEFAULT_CLOUD_ENDPOINT.includes('YOUR_DEPLOYMENT_ID')) {
+        cloudConfig.url = DEFAULT_CLOUD_ENDPOINT;
       }
       applyRolePermissionsUI();
     }
@@ -2982,7 +2990,7 @@
         wrap.classList.add('hidden');
       } else {
         wrap.classList.remove('hidden');
-        lbl.textContent = role === 'admin' ? 'Mã PIN Quản trị' : 'Mã PIN Thành viên';
+        lbl.textContent = role === 'admin' ? 'Mã PIN Quản trị (ADMIN_PIN)' : 'Mã PIN Thành viên (MEMBER_PIN)';
       }
     }
 
@@ -3020,6 +3028,8 @@
       document.getElementById('p4CloudStatus').textContent = cloudConfig.lastSync
         ? `Đồng bộ gần nhất: ${cloudConfig.lastSync}`
         : 'Chưa đồng bộ trực tuyến.';
+      const statusEl = document.getElementById('p4AuthStatus');
+      if (statusEl) statusEl.classList.add('hidden');
       onP4RoleChange();
       if (authSession.role !== 'admin' && tab !== 'account' && tab !== 'share') tab = 'account';
       switchOnlineTab(tab);
@@ -3055,6 +3065,7 @@
         authSession = { user, role: 'viewer', pin: '', allowedBranches };
         try { localStorage.setItem(STORAGE_AUTH_KEY, JSON.stringify(authSession)); } catch (_) {}
         applyRolePermissionsUI();
+        setAuthStatus_('Đã chuyển sang chế độ Người xem (chỉ đọc).', true);
         showToast('Đã chuyển sang chế độ Người xem.');
         return;
       }
@@ -3070,7 +3081,9 @@
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok || !data.ok) {
-            showToast(data.error || 'Mã PIN không đúng.');
+            const errMsg = data.error || 'Sai mã PIN — chưa áp dụng quyền.';
+            setAuthStatus_(errMsg, false);
+            showToast(errMsg);
             return;
           }
           const verifiedRole = data.role || role;
@@ -3080,16 +3093,22 @@
             try { localStorage.setItem(STORAGE_CLOUD_KEY, JSON.stringify(cloudConfig)); } catch (_) {}
           }
         } catch (err) {
-          showToast('Không xác thực được PIN với máy chủ: ' + err.message);
+          const errMsg = 'Không xác thực được PIN với máy chủ: ' + err.message;
+          setAuthStatus_(errMsg, false);
+          showToast(errMsg);
           return;
         }
       } else {
         authSession = { user, role, pin, allowedBranches };
+        setAuthStatus_('Chưa có Endpoint URL — đã áp dụng tạm quyền cục bộ (chưa kiểm tra PIN với Apps Script).', false);
       }
 
       try { localStorage.setItem(STORAGE_AUTH_KEY, JSON.stringify(authSession)); } catch (_) {}
       applyRolePermissionsUI();
       appendEditLog('Phân quyền', `Đặt vai trò ${authSession.role} cho ${authSession.user}`);
+      if (endpoint) {
+        setAuthStatus_(`Xác thực thành công — đang dùng quyền ${authSession.role === 'admin' ? 'Quản trị' : 'Thành viên'}.`, true);
+      }
       showToast(`Đã áp dụng chế độ ${authSession.role === 'admin' ? 'Quản trị' : 'Thành viên'}.`);
     }
 
@@ -3219,8 +3238,6 @@
       startAutoPullFromDrive();
       showToast('Đã lưu cấu hình & bật tự động tải từ Drive.');
     }
-
-
 
     let _confirmResolver = null;
     function confirmDialog(message, title = 'Xác nhận thao tác', okText = 'Xác nhận', danger = true) {
@@ -3369,7 +3386,6 @@
       }
     }
 
-
     let _autoSyncTimer = null;
     function scheduleAutoPushToDrive(reason = 'Lưu dữ liệu') {
       if (authSession.role !== 'admin') return;
@@ -3383,7 +3399,6 @@
         showToast('Thiếu mã PIN Quản trị (API Key) để tự đẩy lên Drive.');
         return;
       }
-      // Đồng bộ lại cloudConfig phòng trường hợp người dùng mới đăng nhập / nhập tay
       if (cloudConfig.url !== endpoint || cloudConfig.key !== pin) {
         cloudConfig.url = endpoint;
         cloudConfig.key = pin;
@@ -3410,7 +3425,7 @@
       const statusEl = document.getElementById('p4CloudStatus');
       if (isAuto && statusEl) statusEl.textContent = `Đang tự động đẩy dữ liệu lên Drive...`;
       try {
-        const snapshot = { version: 'v31', metadata: familyMeta, currentRootId, branchInfos, members };
+        const snapshot = { version: 'v32', metadata: familyMeta, currentRootId, branchInfos, members };
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -3457,7 +3472,6 @@
     }
 
     async function pullCloudSnapshot(opts = {}) {
-      // Không giới hạn vai trò (Người xem / Thành viên / Quản trị) khi tải dữ liệu từ Drive
       const silent = Boolean(opts && opts.silent);
       const isPolling = Boolean(opts && opts.polling);
       if (!silent) saveCloudConfig();
@@ -3511,9 +3525,7 @@
     function startAutoPullFromDrive() {
       const endpoint = (cloudConfig.url || '').trim();
       if (!endpoint) return;
-      // Tự động tải dữ liệu mới từ Drive cho mọi vai trò (Người xem, Thành viên, Quản trị)
       pullCloudSnapshot({ silent: true, unrestricted: true });
-      // Kiểm tra cập nhật định kỳ mỗi 60 giây khi tab đang hiển thị
       clearInterval(_autoPullTimer);
       _autoPullTimer = setInterval(() => {
         if (document.visibilityState === 'visible') {
@@ -3578,7 +3590,7 @@
     function exportFullBackupSnapshot() {
       const snapshot = {
         exportedAt: new Date().toISOString(),
-        version: 'v31',
+        version: 'v32',
         metadata: familyMeta,
         currentRootId,
         branchInfos,
@@ -3594,7 +3606,6 @@
       URL.revokeObjectURL(url);
       showToast(`Đã tải bản sao lưu đầy đủ (${members.length} thành viên).`);
     }
-
 
     function showSelectedRootTree() {
       const sel = document.getElementById('rootSelect');
@@ -3871,16 +3882,17 @@
         showToast(`Chi "${name}" còn ${count} thành viên, không thể xóa.`);
         return;
       }
-      confirmDialog(`Xóa chi rỗng "${name}" khỏi danh sách?`, 'Xóa chi rỗng', 'Xóa', true).then(ok => { if (!ok) return;
-      delete branchInfos[name];
-      saveToStorage();
-      appendEditLog('Xóa chi rỗng', name);
-      renderBranchesTab();
-      renderCurrentMonthEvents();
-      renderMemorialAndStats();
-      updateHeaderStats();
-      showToast(`Đã xóa chi "${name}".`);
-      scheduleAutoPushToDrive(`Xóa chi ${name}`);
+      confirmDialog(`Xóa chi rỗng "${name}" khỏi danh sách?`, 'Xóa chi rỗng', 'Xóa', true).then(ok => {
+        if (!ok) return;
+        delete branchInfos[name];
+        saveToStorage();
+        appendEditLog('Xóa chi rỗng', name);
+        renderBranchesTab();
+        renderCurrentMonthEvents();
+        renderMemorialAndStats();
+        updateHeaderStats();
+        showToast(`Đã xóa chi "${name}".`);
+        scheduleAutoPushToDrive(`Xóa chi ${name}`);
       });
     }
 
@@ -4073,6 +4085,7 @@
                 Áp dụng phiên & phân quyền
               </button>
             </div>
+            <div id="p4AuthStatus" class="hidden px-3 py-2 rounded-lg text-xs font-medium border"></div>
           </div>
           <p class="text-xs text-wood-600">
             Lưu ý: Khi chuyển sang vai trò <strong>Con cháu (Chỉ xem)</strong> hoặc <strong>Trưởng chi</strong> ngoài phạm vi chi được phép, các thao tác thêm/sửa/xóa sẽ tự động khóa và ghi vào nhật ký.
@@ -4147,8 +4160,7 @@
     </div>
   </div>
 
-
-  <!-- Modal Thêm / Sửa Chi / Phái (v16 — tránh prompt() bị chặn trên iframe/Google Sites) -->
+  <!-- Modal Thêm / Sửa Chi / Phái -->
   <div id="branchModal" class="fixed inset-0 z-50 hidden bg-wood-950/60 backdrop-blur-xs flex items-start justify-center p-4 pt-6 sm:pt-10 overflow-y-auto" onclick="closeOnBackdrop(event, 'branchModal')">
     <div class="bg-cream-50 border border-brass-400/50 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
       <div class="bg-wood-900 text-cream-50 px-5 py-3.5 flex items-center justify-between border-b border-brass-400/40">
@@ -4184,7 +4196,7 @@
     </div>
   </div>
 
-  <!-- Modal xác nhận tùy chỉnh (v31 — xuất hiện phía trên cùng khung nhìn, kể cả trong iframe) -->
+  <!-- Modal xác nhận tùy chỉnh -->
   <div id="confirmModal" class="fixed inset-0 z-[80] hidden bg-wood-950/65 backdrop-blur-xs flex items-start justify-center p-4 pt-4 sm:pt-6 overflow-y-auto" onclick="closeOnBackdrop(event, 'confirmModal')">
     <div class="bg-cream-50 border border-brass-400/60 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden mt-1 max-h-[82dvh] flex flex-col">
       <div class="bg-wood-900 text-cream-50 px-5 py-3.5 flex items-center justify-between border-b border-brass-400/40">
@@ -4200,6 +4212,5 @@
       </div>
     </div>
   </div>
-
 </body>
 </html>
