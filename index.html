@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gia Phả Họ Đặng</title>
+  <title>Gia Phả Họ Đặng - Chống ghi đè</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -3848,7 +3848,7 @@
     const STORAGE_AUTH_KEY = 'vietnam_family_tree_v13_auth';
     const STORAGE_CLOUD_KEY = 'vietnam_family_tree_v13_cloud';
     const STORAGE_LOGS_KEY = 'vietnam_family_tree_v13_logs';
-    const DEFAULT_CLOUD_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxC-1Q96Rl7N3BSVDjevEHSbpDl-c-TwPs0p0WpVtPf0vZXtG_UnALSbJiRy_TU55dovw/exec';
+    const DEFAULT_CLOUD_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxk_wh6NDqCGjH5-1WqfqLjqJO5b3TGlr_lhj3uVvb93glXOdUGpWaJUl6_Wn1AMmkj3g/exec';
 
     let authSession = { user: 'Khách', role: 'viewer', pin: '', allowedBranches: [] };
     let cloudConfig = { url: '', key: '', lastSync: '' };
@@ -4310,7 +4310,41 @@
       }
     }
 
+    const CLIENT_SESSION_ID = (crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+    let _cloudBaseUpdatedAt = '';
+    let _cloudBaseMembers = [];
+    let _pushInFlight = false;
+    let _queuedPush = null;
     let _autoSyncTimer = null;
+
+    function mergeMemberListsClient(baseList, remoteList, localList) {
+      const baseMap = new Map((baseList || []).map(m => [String(m.id || '').toUpperCase(), JSON.stringify(m)]));
+      const remoteMap = new Map((remoteList || []).map(m => [String(m.id || '').toUpperCase(), m]));
+      const localMap = new Map((localList || []).map(m => [String(m.id || '').toUpperCase(), m]));
+
+      const merged = new Map();
+      for (const [id, rm] of remoteMap.entries()) {
+        if (id) merged.set(id, { ...rm });
+      }
+      for (const [id, lm] of localMap.entries()) {
+        if (!id) continue;
+        const wasInBase = baseMap.has(id);
+        const changedVsBase = baseMap.get(id) !== JSON.stringify(lm);
+        if (!remoteMap.has(id) || !wasInBase || changedVsBase) {
+          merged.set(id, { ...lm });
+        }
+      }
+      if (baseMap.size > 0) {
+        for (const [id] of baseMap.entries()) {
+          if (!localMap.has(id) && remoteMap.has(id)) {
+            const remoteChanged = JSON.stringify(remoteMap.get(id)) !== baseMap.get(id);
+            if (!remoteChanged) merged.delete(id);
+          }
+        }
+      }
+      return Array.from(merged.values());
+    }
+
     function scheduleAutoPushToDrive(reason = 'Lưu dữ liệu') {
       if (authSession.role !== 'admin') return;
       const endpoint = (cloudConfig.url || document.getElementById('p4CloudUrl')?.value || '').trim();
@@ -4334,7 +4368,7 @@
       }, 450);
     }
 
-    async function pushCloudSnapshot(isAuto = false, reason = '') {
+    async function pushCloudSnapshot(isAuto = false, reason = '', _retryCount = 0) {
       if (!isAuto) saveCloudConfig();
       const endpoint = (cloudConfig.url || document.getElementById('p4CloudUrl')?.value || '').trim();
       const pin = (authSession.pin || cloudConfig.key || document.getElementById('p4CloudKey')?.value || '').trim();
@@ -4346,10 +4380,23 @@
         showToast('Thiếu mã PIN Quản trị để đẩy dữ liệu lên Drive.');
         return;
       }
+      if (_pushInFlight) {
+        _queuedPush = { isAuto, reason };
+        return;
+      }
+      _pushInFlight = true;
+
       const statusEl = document.getElementById('p4CloudStatus');
       if (isAuto && statusEl) statusEl.textContent = `Đang tự động đẩy dữ liệu lên Drive...`;
       try {
-        const snapshot = { version: 'v47', metadata: familyMeta, currentRootId, branchInfos, members };
+        const snapshot = {
+          version: 'v47',
+          updatedAt: new Date().toISOString(),
+          metadata: familyMeta,
+          currentRootId,
+          branchInfos,
+          members,
+        };
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -4357,15 +4404,41 @@
             action: 'saveSnapshot',
             pin,
             actor: authSession.user || 'Admin',
+            clientId: CLIENT_SESSION_ID,
+            baseUpdatedAt: _cloudBaseUpdatedAt,
+            baseMembers: _cloudBaseMembers,
             branchInfos,
             payload: snapshot,
           }),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const result = await res.json().catch(() => ({}));
+
+        if (result && result.conflict && _retryCount < 2) {
+          const remotePayload = result.latestPayload || {};
+          const remoteMembers = Array.isArray(remotePayload.members) ? remotePayload.members : members;
+          members = mergeMemberListsClient(_cloudBaseMembers, remoteMembers, members);
+          if (remotePayload.branchInfos) branchInfos = { ...remotePayload.branchInfos, ...branchInfos };
+          _cloudBaseUpdatedAt = String(result.serverUpdatedAt || remotePayload.updatedAt || '');
+          _cloudBaseMembers = members.map(m => ({ ...m }));
+          rebuildIndexes();
+          saveToStorage();
+          populateSelectors();
+          renderSidebarList();
+          renderTree();
+          _pushInFlight = false;
+          showToast('Phát hiện người khác vừa cập nhật — đã hợp nhất và đẩy lại.');
+          return pushCloudSnapshot(isAuto, reason + ' (đã hợp nhất)', _retryCount + 1);
+        }
+
         if (result && result.ok === false) {
           throw new Error(result.error || 'Máy chủ từ chối ghi dữ liệu.');
         }
+
+        if (result && result.serverUpdatedAt) {
+          _cloudBaseUpdatedAt = String(result.serverUpdatedAt);
+        }
+        _cloudBaseMembers = members.map(m => ({ ...m }));
         cloudConfig.lastSync = new Date().toLocaleString('vi-VN');
         localStorage.setItem(STORAGE_CLOUD_KEY, JSON.stringify(cloudConfig));
         if (statusEl) {
@@ -4376,6 +4449,13 @@
       } catch (err) {
         if (statusEl) statusEl.textContent = `Lỗi đồng bộ: ${err.message}`;
         showToast((isAuto ? 'Lỗi tự động đẩy lên Drive: ' : 'Lỗi đồng bộ lên: ') + err.message);
+      } finally {
+        _pushInFlight = false;
+        if (_queuedPush) {
+          const next = _queuedPush;
+          _queuedPush = null;
+          setTimeout(() => pushCloudSnapshot(next.isAuto, next.reason, 0), 250);
+        }
       }
     }
 
@@ -4423,9 +4503,12 @@
         }
         _lastCloudSignature = fullSig;
 
+        const incomingUpdatedAt = String(data?.updatedAt || data?.payload?.updatedAt || '');
+        if (incomingUpdatedAt) _cloudBaseUpdatedAt = incomingUpdatedAt;
         if (meta) familyMeta = { ...DEFAULT_META, ...meta };
         if (mergedBranches) branchInfos = { ...branchInfos, ...mergedBranches };
         members = list;
+        _cloudBaseMembers = members.map(m => ({ ...m }));
         currentRootId = (mergedRoot && members.some(m => m.id === mergedRoot)) ? mergedRoot : (members[0]?.id || '');
         rebuildIndexes();
         saveToStorage();
