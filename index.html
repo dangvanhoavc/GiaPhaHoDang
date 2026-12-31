@@ -4667,35 +4667,90 @@
     }
 
     function renderMemorialAndStats() {
-      const memItems = [];
-      for (const m of members) {
-        if (m.memorialDay) {
-          memItems.push({ title: m.name, date: m.memorialDay, sub: `${m.branch || 'Chưa rõ chi'} • Đời ${m.generation || '?'}`, id: m.id });
-        }
-      }
-      for (const [bName, info] of Object.entries(branchInfos)) {
-        if (info?.anniversary) {
-          memItems.push({ title: `Giỗ tổ ${bName}`, date: info.anniversary, sub: info.hall || 'Nhà thờ họ', id: '' });
-        }
-      }
-      document.getElementById('memorialCountBadge').textContent = `${memItems.length} mục`;
-      const memList = document.getElementById('memorialList');
-      if (memList) {
-        memList.innerHTML = memItems.length
-          ? memItems.map(it => `
-            <div class="p-2.5 rounded-xl bg-cream-50 border border-cream-300 flex items-center justify-between gap-2 text-xs">
-              <div>
-                <div class="font-bold text-wood-950">${escapeHtml(it.title)}</div>
-                <div class="text-wood-600">${escapeHtml(it.sub)}</div>
-              </div>
-              <div class="text-right shrink-0">
-                <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-semibold">${escapeHtml(it.date)}</span>
-                ${it.id ? `<button onclick="openProfile('${escapeJs(it.id)}')" class="block ml-auto mt-1 text-[10px] text-brass-600 hover:underline">Xem hồ sơ</button>` : ''}
-              </div>
-            </div>
-          `).join('')
-          : '<div class="text-xs text-wood-500 p-3 rounded-xl bg-cream-50 border border-cream-300">Chưa có ngày giỗ nào. Hãy điền trường "Ngày giỗ (Âm lịch)" trong hồ sơ thành viên hoặc mục "Chi & Nhà thờ".</div>';
-      }
+            const parseDayMonthKey = (str) => {
+              const m = String(str || '').match(/(\d{1,2})\s*[\/\-]\s*(\d{1,2})/);
+              if (!m) return { month: 99, day: 99, key: 9999 };
+              const day = Number(m[1]);
+              const month = Number(m[2]);
+              return { month, day, key: month * 100 + day };
+            };
+      
+            const memItems = [];
+            for (const m of members) {
+              // 1. Ngày giỗ
+              if (m.memorialDay) {
+                const dm = parseDayMonthKey(m.memorialDay);
+                memItems.push({
+                  type: 'Ngày giỗ',
+                  badgeClass: 'bg-amber-100 text-amber-900 border-amber-300',
+                  icon: '🕯️',
+                  title: `Giỗ ${m.name}`,
+                  date: m.memorialDay,
+                  sortKey: dm.key,
+                  sub: `${m.branch || 'Chưa rõ chi'} • Đời ${m.generation || '?'}`,
+                  id: m.id
+                });
+              }
+              // 2. Sinh nhật (chỉ lấy người chưa mất và có ngày/tháng sinh)
+              if (!m.deathYear && m.birthDate) {
+                const dm = parseDayMonthKey(m.birthDate);
+                if (dm.month <= 12 && dm.day <= 31) {
+                  const shortDate = `${String(dm.day).padStart(2, '0')}/${String(dm.month).padStart(2, '0')}`;
+                  memItems.push({
+                    type: 'Sinh nhật',
+                    badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+                    icon: '🎂',
+                    title: `Sinh nhật ${m.name}`,
+                    date: shortDate,
+                    sortKey: dm.key,
+                    sub: `${m.branch || 'Chưa rõ chi'} • Đời ${m.generation || '?'}`,
+                    id: m.id
+                  });
+                }
+              }
+            }
+            // 3. Giỗ tổ chi/phái
+            for (const [bName, info] of Object.entries(branchInfos)) {
+              if (info?.anniversary) {
+                const dm = parseDayMonthKey(info.anniversary);
+                memItems.push({
+                  type: 'Giỗ tổ',
+                  badgeClass: 'bg-rose-100 text-rose-900 border-rose-300',
+                  icon: '🏮',
+                  title: `Giỗ tổ ${bName}`,
+                  date: info.anniversary,
+                  sortKey: dm.key,
+                  sub: info.hall || 'Nhà thờ họ',
+                  id: ''
+                });
+              }
+            }
+      
+            // Sắp xếp tăng dần theo tháng -> ngày
+            memItems.sort((a, b) => a.sortKey - b.sortKey);
+      
+            document.getElementById('memorialCountBadge').textContent = `${memItems.length} mục`;
+            const memList = document.getElementById('memorialList');
+            if (memList) {
+              memList.innerHTML = memItems.length
+                ? memItems.map(it => `
+                  <div class="p-2.5 rounded-xl bg-cream-50 border border-cream-300 flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold border ${it.badgeClass}">${it.icon} ${escapeHtml(it.type)}</span>
+                        <span class="font-bold text-wood-950 truncate">${escapeHtml(it.title)}</span>
+                      </div>
+                      <div class="text-wood-600 mt-0.5">${escapeHtml(it.sub)}</div>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <span class="px-2 py-0.5 rounded-full border font-semibold ${it.badgeClass}">${escapeHtml(it.date)}</span>
+                      ${it.id ? `<button onclick="openProfile('${escapeJs(it.id)}')" class="block ml-auto mt-1 text-[10px] text-brass-600 hover:underline">Xem hồ sơ</button>` : ''}
+                    </div>
+                  </div>
+                `).join('')
+                : '<div class="text-xs text-wood-500 p-3 rounded-xl bg-cream-50 border border-cream-300">Chưa có ngày giỗ hoặc sinh nhật nào.</div>';
+            }
+
 
       const total = members.length || 1;
       const male = members.filter(m => m.gender !== 'F').length;
