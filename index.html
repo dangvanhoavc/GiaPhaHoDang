@@ -3390,9 +3390,9 @@
       const maleUrl = String(defaultAvatarsConfig.maleUrl || '').trim();
       const femaleUrl = String(defaultAvatarsConfig.femaleUrl || '').trim();
       if (!val) {
-        setAvatarMode('none');
-      } else if (val === maleUrl || val === femaleUrl) {
         setAvatarMode('default');
+      } else if (val === maleUrl || val === femaleUrl) {
+        setAvatarMode('none');
       } else {
         setAvatarMode('custom');
       }
