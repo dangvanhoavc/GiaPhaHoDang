@@ -516,17 +516,17 @@
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">Giới tính</label>
-            <select id="fGender" onchange="onMemberGenderChange()" class="w-full px-2.5 py-2 rounded-lg bg-white border border-cream-300">
+            <select id="fGender" onchange="onMemberGenderChange()" class="w-full px-2.5 py-2 rounded-lg bg-white border border-cream-50">
               <option value="M">Nam</option>
               <option value="F">Nữ</option>
             </select>
           </div>
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">Đời thứ</label>
-            <input id="fGen" type="number" min="1" max="30" value="1" class="w-full px-2.5 py-2 rounded-lg bg-white border border-cream-100" />
+            <input id="fGen" type="number" min="1" max="30" value="1" class="w-full px-2.5 py-2 rounded-lg bg-white border border-cream-30" />
           </div>
           <div>
-              <label class="block text-[11px] font-semibold text-wood-700 mb-1">Con thứ / Thứ tự anh em</label>
+              <label class="block text-[11px] font-semibold text-wood-700 mb-1">Con thứ</label>
               <input id="fBirthOrder" type="number" min="1" max="50" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 text-xs" placeholder="1=trưởng, 2=thứ..." />
             </div>
           <div>
@@ -609,7 +609,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <div class="flex items-center justify-between mb-1">
-              <label class="block text-xs font-semibold text-wood-700">ID Phối ngẫu (để trống nếu chưa xác định)</label>
+              <label class="block text-xs font-semibold text-wood-700">ID Vợ/chồng</label>
               <button type="button" onclick="autoFillSpouseId()" class="text-[11px] font-semibold text-brass-600 hover:text-wood-900 underline">
                 + Tự sinh ID
               </button>
@@ -629,13 +629,9 @@
           </summary>
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 pt-2">
             <div>
-              <label class="block text-[11px] font-semibold text-wood-700 mb-1">Ngày sinh (tự tính)</label>
+              <label class="block text-[11px] font-semibold text-wood-700 mb-1">Ngày sinh</label>
               <input id="fBirthDate" class="w-full px-2.5 py-1.5 rounded-lg bg-cream-100 border border-cream-300 text-xs text-wood-800" placeholder="Tự tính từ ô trên" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-semibold text-wood-700 mb-1">Con thứ / Thứ tự anh em</label>
-              <input id="fBirthOrder" type="number" min="1" max="50" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 text-xs" placeholder="1=trưởng, 2=thứ..." />
-            </div>
+            </div>            
             <div>
               <label class="block text-[11px] font-semibold text-wood-700 mb-1">Tên húy</label>
               <input id="fTabooName" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 text-xs" placeholder="Tên húy..." />
@@ -1369,7 +1365,7 @@
           ? `<div class="mt-0.5 flex flex-nowrap gap-1">
               ${spouseList.map(sp => `
                 <button type="button" onclick="event.stopPropagation(); openProfile('${escapeJs(sp.id)}')"
-                        title="Xem hồ sơ phối ngẫu: ${escapeHtml(sp.name)}"
+                        title="Xem hồ sơ Vợ/chồng: ${escapeHtml(sp.name)}"
                         class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50/90 hover:bg-amber-100 border border-brass-400/50 text-[10px] text-wood-800 whitespace-nowrap shrink-0">
                   <span class="w-1.5 h-1.5 rounded-full bg-brass-500 shrink-0"></span>
                   <span>♥ ${escapeHtml(sp.name)}</span>
@@ -1628,7 +1624,7 @@
               <div class="w-full min-w-0">
                 <div class="flex items-center justify-center gap-1">
                   <span class="w-1.5 h-1.5 rounded-full bg-brass-400 shrink-0"></span>
-                  <span class="text-[9px] uppercase tracking-wider text-brass-600 font-semibold">Phối ngẫu</span>
+                  <span class="text-[9px] uppercase tracking-wider text-brass-600 font-semibold">Vợ/chồng</span>
                 </div>
                 <div class="font-semibold text-xs leading-tight text-wood-900 truncate mt-0.5">${escapeHtml(sp.name)}</div>
                 <div class="text-[10px] text-wood-600">${sp.birthYear || '?'} – ${sp.deathYear || 'nay'}</div>
@@ -2143,7 +2139,7 @@
             <div class="flex flex-wrap gap-1.5">${linkChip(father, 'Chưa rõ cha')} ${linkChip(mother, 'Chưa rõ mẹ')}</div>
           </div>
           <div class="space-y-1">
-            <div class="text-[11px] font-semibold text-wood-700">Phối ngẫu</div>
+            <div class="text-[11px] font-semibold text-wood-700">Vợ/chồng</div>
             <div class="flex flex-wrap gap-1.5">${spouses.length ? spouses.map(s => linkChip(s, '')).join('') : '<span class="text-wood-500 text-xs">Chưa cập nhật</span>'}</div>
           </div>
         </div>
@@ -2310,7 +2306,7 @@
       existingVal.split(',').map(s => s.trim().toUpperCase()).filter(Boolean).forEach(s => usedIds.add(s));
       const newSpId = generateGenRandomId(genNum, usedIds);
       document.getElementById('fSpouses').value = existingVal ? `${existingVal}, ${newSpId}` : newSpId;
-      showToast(`Đã tự sinh ID phối ngẫu: ${newSpId}`);
+      showToast(`Đã tự sinh ID Vợ/chồng: ${newSpId}`);
     }
 
     const DEFAULT_LOCATION = 'TDP Nguyễn Úy - phường Nguyễn Úy - tỉnh Ninh Bình';
@@ -2691,7 +2687,7 @@
         if (edge === 'con') return `${personA.name} gọi ${personB.name} là Con (xưng Bố/Mẹ).`;
         if (edge === 'chồng → vợ') return `${personA.name} gọi ${personB.name} là Vợ (xưng Chồng/Anh).`;
         if (edge === 'vợ → chồng') return `${personA.name} gọi ${personB.name} là Chồng (xưng Vợ/Em).`;
-        if (edge.includes('vợ/chồng')) return `${personA.name} và ${personB.name} có liên kết phối ngẫu (cần kiểm tra lại giới tính).`;
+        if (edge.includes('vợ/chồng')) return `${personA.name} và ${personB.name} có liên kết Vợ/chồng (cần kiểm tra lại giới tính).`;
       }
 
       // 2. BỐ MẸ VỢ / CHỒNG & CON DÂU / CON RỂ (2 bước có 1 cạnh hôn nhân)
@@ -2751,7 +2747,7 @@
         return `${personA.name} gọi ${personB.name} là ${title} (có thể gọi Bác/Anh/Chị – Tôi/Em tùy tuổi tác).`;
       }
 
-      // 8. CHÁU GỌI BÁC DÂU, BÁC RỂ, THÍM, MỢ, CHÚ RỂ / DƯỢNG (4 bước: cha/mẹ -> ông/bà -> cô/dì/chú/bác -> phối ngẫu)
+      // 8. CHÁU GỌI BÁC DÂU, BÁC RỂ, THÍM, MỢ, CHÚ RỂ / DƯỢNG (4 bước: cha/mẹ -> ông/bà -> cô/dì/chú/bác -> Vợ/chồng)
       if (steps === 4 && !startsWithSpouse && endsWithSpouse && lcaIdx === 2) {
         const sideLabel = foundPath[1].label; // 'cha' hoặc 'mẹ'
         const bloodAuntUncleId = foundPath[3].id;
@@ -2778,7 +2774,7 @@
         return `${personA.name} gọi ${personB.name} là Bác dâu/Bác rể/Thím/Mợ/Chú/Dượng (xưng Cháu/Con).`;
       }
 
-      // 9. CHÁU RỂ / CHÁU DÂU (từ cô/dì/chú/bác -> ông/bà -> anh/chị/em -> cháu -> phối ngẫu)
+      // 9. CHÁU RỂ / CHÁU DÂU (từ cô/dì/chú/bác -> ông/bà -> anh/chị/em -> cháu -> Vợ/chồng)
       if (steps === 4 && !startsWithSpouse && endsWithSpouse && lcaIdx === 1) {
         const role = isMaleB ? 'Cháu rể' : 'Cháu dâu';
         return `${personA.name} gọi ${personB.name} là ${role} (gọi Cháu/Con, xưng Bác/Chú/Cô/Cậu/Dì).`;
@@ -2899,7 +2895,7 @@
         resEl.innerHTML = `
           <div class="text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm">
             Không tìm thấy đường liên kết giữa <strong>${escapeHtml(personA.name)}</strong> và <strong>${escapeHtml(personB.name)}</strong>.
-            Hãy kiểm tra lại liên kết cha/mẹ hoặc phối ngẫu.
+            Hãy kiểm tra lại liên kết cha/mẹ hoặc Vợ/chồng.
           </div>
         `;
         return;
@@ -2934,7 +2930,7 @@
             <div class="text-sm font-medium text-wood-900 mt-0.5">${escapeHtml(reverseHint)}</div>
           </div>
           <div class="text-xs text-wood-600">Độ dài chuỗi nối: ${foundPath.length - 1} bước</div>
-          ${hasSpouseMismatch ? `<div class="mt-2 text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-1.5">Cảnh báo: Có liên kết phối ngẫu giữa hai người cùng giới tính trong dữ liệu — hãy kiểm tra lại giới tính hoặc mã ID.</div>` : ''}
+          ${hasSpouseMismatch ? `<div class="mt-2 text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-1.5">Cảnh báo: Có liên kết Vợ/chồng giữa hai người cùng giới tính trong dữ liệu — hãy kiểm tra lại giới tính hoặc mã ID.</div>` : ''}
         </div>
         <div class="flex flex-wrap items-center gap-2">
           ${foundPath.map((step, i) => {
@@ -3015,17 +3011,17 @@
           seenSp.add(cleanSp);
 
           if (cleanSp === m.id) {
-            issues.push({ type: 'Tự kết hôn', severity: 'error', id: m.id, msg: `${m.name} (${m.id}) tự liên kết phối ngẫu với chính mình.` });
+            issues.push({ type: 'Tự kết hôn', severity: 'error', id: m.id, msg: `${m.name} (${m.id}) tự liên kết Vợ/chồng với chính mình.` });
             continue;
           }
           const sp = memberMap.get(cleanSp);
           if (!sp) {
-            issues.push({ type: 'Phối ngẫu không tồn tại', severity: 'warn', id: m.id, msg: `${m.name} (${m.id}) liên kết phối ngẫu "${cleanSp}" không tồn tại.` });
+            issues.push({ type: 'Vợ/chồng không tồn tại', severity: 'warn', id: m.id, msg: `${m.name} (${m.id}) liên kết Vợ/chồng "${cleanSp}" không tồn tại.` });
             continue;
           }
           const spList = Array.isArray(sp.spouses) ? sp.spouses : [];
           if (!spList.includes(m.id)) {
-            issues.push({ type: 'Phối ngẫu không đối xứng', severity: 'warn', id: m.id, msg: `${m.name} (${m.id}) có phối ngẫu ${sp.name} (${sp.id}), nhưng chiều ngược lại chưa ghi nhận.` });
+            issues.push({ type: 'Vợ/chồng không đối xứng', severity: 'warn', id: m.id, msg: `${m.name} (${m.id}) có Vợ/chồng ${sp.name} (${sp.id}), nhưng chiều ngược lại chưa ghi nhận.` });
           }
         }
       }
@@ -3646,7 +3642,7 @@
           <span>👴 Thêm hàng trên (bố, mẹ)</span>
         </button>
         <button class="tree-ctx-item" onclick="ctxAddSpouse('${escapeJs(personId)}')">
-          <span>💍 Thêm phối ngẫu (vợ/chồng)</span>
+          <span>💍 Thêm Vợ/chồng</span>
         </button>
         <div class="tree-ctx-sep"></div>
         <button class="tree-ctx-item" onclick="ctxOpenBio('${escapeJs(personId)}')">
@@ -3803,7 +3799,7 @@
             <tr><td class="lbl">Năm sinh – Năm mất</td><td>${p.birthYear || '?'} – ${p.deathYear || 'Còn sống / chưa rõ'}</td></tr>
             <tr><td class="lbl">Cha / Mẹ (${p.parentageType === 'adoptive' ? 'Nuôi' : (p.parentageType === 'step' ? 'Kế' : 'Ruột')})</td><td>Cha: ${father ? escapeHtml(father.name) + ' (' + escapeHtml(father.id) + ')' : '—'}<br/>Mẹ: ${mother ? escapeHtml(mother.name) + ' (' + escapeHtml(mother.id) + ')' : '—'}</td></tr>
             <tr><td class="lbl">Anh chị em ruột (${siblings.length})</td><td>${siblings.length ? siblings.map(s => escapeHtml(s.name) + ' (' + escapeHtml(s.id) + ')').join(', ') : '—'}</td></tr>
-            <tr><td class="lbl">Phối ngẫu</td><td>${spouses.length ? spouses.map(s => escapeHtml(s.name) + ' (' + escapeHtml(s.id) + ')').join(', ') : '—'}</td></tr>
+            <tr><td class="lbl">Vợ/chồng</td><td>${spouses.length ? spouses.map(s => escapeHtml(s.name) + ' (' + escapeHtml(s.id) + ')').join(', ') : '—'}</td></tr>
             <tr><td class="lbl">Con cái (${kids.length})</td><td>${kids.length ? kids.map(k => escapeHtml(k.name) + ' (' + escapeHtml(k.id) + ')').join(', ') : '—'}</td></tr>
           </table>
           <div class="bio-title">Tiểu sử & Ghi chú</div>
