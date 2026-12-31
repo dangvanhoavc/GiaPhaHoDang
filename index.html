@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gia Phả Họ Đặng - Thôn Đức Mộ</title>
+  <title>Gia Phả Họ Đặng - v47</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -180,7 +180,7 @@
           <div class="flex items-center gap-2 min-w-0">
             <h1 id="familyTitle" onclick="openRenameModal()" title="Nhấn để đổi tên gia phả"
                 class="cursor-pointer font-serif text-base sm:text-lg font-bold tracking-wide text-cream-50 hover:text-brass-400 truncate transition flex items-center gap-1.5">
-              <span id="familyTitleText">Gia Phả Việt Nam — v46</span>
+              <span id="familyTitleText">Gia Phả Việt Nam — v47</span>
               <span class="text-xs text-brass-400/80 font-sans">✎</span>
             </h1>
             <button onclick="openRenameModal()"
@@ -351,7 +351,7 @@
       <!-- TAB 2: TRA CỨU QUAN HỆ (BFS) -->
       <div id="viewRel" class="hidden flex-1 p-4 sm:p-6 space-y-5 overflow-y-auto custom-scroll">
         <div class="bg-white rounded-2xl border border-cream-300 p-4 sm:p-6 shadow-sm">
-          <h2 class="font-serif text-xl font-bold text-wood-900 mb-1">Tra cứu quan hệ &amp; xưng hô (BFS — v46)</h2>
+          <h2 class="font-serif text-xl font-bold text-wood-900 mb-1">Tra cứu quan hệ &amp; xưng hô (BFS — v47)</h2>
           <p class="text-sm text-wood-700 mb-4">
             Tìm đường đi ngắn nhất giữa hai thành viên qua quan hệ cha–mẹ–con và hôn nhân. Tự động nhận diện đầy đủ:
             <strong>Bác, Chú, Cô, Cậu, Dì</strong>; <strong>Bác dâu/rể, Thím, Mợ, Chú/Dượng</strong>;
@@ -503,12 +503,12 @@
       <form id="memberForm" onsubmit="saveMember(event)" class="p-5 space-y-3 text-sm max-h-[78dvh] overflow-y-auto custom-scroll">
         <input type="hidden" id="formMode" value="add" />
         <input type="hidden" id="fOriginalId" value="" />
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">Mã ID *</label>
             <input id="fId" required class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300 uppercase" placeholder="VD: P0501" />
           </div>
-          <div>
+          <div class="sm:col-span-3">
             <label class="block text-xs font-semibold text-wood-700 mb-1">Họ và tên *</label>
             <input id="fName" required class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300" placeholder="Nguyễn Văn..." />
           </div>
@@ -526,12 +526,14 @@
             <input id="fGen" type="number" min="1" max="30" value="1" class="w-full px-2.5 py-2 rounded-lg bg-white border border-cream-300" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-wood-700 mb-1">Năm sinh</label>
-            <input id="fBirth" type="number" class="w-full px-2.5 py-2 rounded-lg bg-white border border-cream-300" placeholder="1975" />
+            <label class="block text-xs font-semibold text-wood-700 mb-1">Ngày sinh</label>
+            <input id="fBirthInput" type="text" oninput="syncDatesFromTopInputs()" class="w-full px-2.5 py-2 rounded-lg bg-white border border-cream-300" placeholder="DD/MM/YYYY hoặc YYYY" />
+            <input id="fBirth" type="hidden" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-wood-700 mb-1">Năm mất</label>
-            <input id="fDeath" type="number" class="w-full px-2.5 py-2 rounded-lg bg-white border border-cream-300" placeholder="" />
+            <label class="block text-xs font-semibold text-wood-700 mb-1">Ngày mất (DL)</label>
+            <input id="fDeathInput" type="text" oninput="syncDatesFromTopInputs()" class="w-full px-2.5 py-2 rounded-lg bg-white border border-cream-300" placeholder="DD/MM/YYYY hoặc YYYY" />
+            <input id="fDeath" type="hidden" />
           </div>
         </div>
 
@@ -623,8 +625,8 @@
           </summary>
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 pt-2">
             <div>
-              <label class="block text-[11px] font-semibold text-wood-700 mb-1">Ngày sinh (DD/MM/YYYY)</label>
-              <input id="fBirthDate" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 text-xs" placeholder="15/03/1950" />
+              <label class="block text-[11px] font-semibold text-wood-700 mb-1">Ngày sinh (tự tính)</label>
+              <input id="fBirthDate" class="w-full px-2.5 py-1.5 rounded-lg bg-cream-100 border border-cream-300 text-xs text-wood-800" placeholder="Tự tính từ ô trên" />
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-wood-700 mb-1">Con thứ / Thứ tự anh em</label>
@@ -642,11 +644,11 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
               <label class="block text-[11px] font-semibold text-wood-700 mb-1">Quê quán</label>
-              <input id="fHometown" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 text-xs" placeholder="Lê Hồ, Ninh Bình" />
+              <input id="fHometown" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 text-xs" placeholder="TDP Nguyễn Úy - phường Nguyễn Úy - tỉnh Ninh Bình" />
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-wood-700 mb-1">Nơi sinh</label>
-              <input id="fBirthPlace" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 text-xs" placeholder="Nơi sinh..." />
+              <input id="fBirthPlace" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 text-xs" placeholder="TDP Nguyễn Úy - phường Nguyễn Úy - tỉnh Ninh Bình" />
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-wood-700 mb-1">Nơi mất</label>
@@ -665,8 +667,8 @@
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label class="block text-[11px] font-semibold text-wood-700 mb-1">Ngày giỗ (Âm lịch)</label>
-              <input id="fMemorialDay" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 text-xs" placeholder="VD: 12/07 ÂL" />
+              <label class="block text-[11px] font-semibold text-wood-700 mb-1">Ngày giỗ (Âm lịch — tự tính)</label>
+              <input id="fMemorialDay" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 text-xs" placeholder="Tự tính từ ngày mất DL" />
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-wood-700 mb-1">Nơi an táng</label>
@@ -800,13 +802,13 @@
     const STORAGE_DEFAULT_AVATARS_KEY = 'vietnam_family_tree_v1_default_avatars';
     let branchInfos = {};
     let defaultAvatarsConfig = {
-      enabled: false,
+      enabled: true,
       maleUrl: 'https://drive.google.com/file/d/12ybV9YKuXL8Ce7yFonhyaFAJF1iCnUtc/view?usp=sharing',
       femaleUrl: 'https://drive.google.com/file/d/17rfbCYfcbAoE-Cm3uHK3FQwOsd5QY5R1/view?usp=sharing',
     };
 
     const DEFAULT_META = {
-      familyName: 'Gia Phả Việt Nam — v46 (Tộc Phả Tương Tác)',
+      familyName: 'Gia Phả Việt Nam — v47 (Tộc Phả Tương Tác)',
       subtitle: 'GitHub Pages Full màn hình • Tự đồng bộ Drive',
       emblem: '譜',
     };
@@ -2307,6 +2309,61 @@
       showToast(`Đã tự sinh ID phối ngẫu: ${newSpId}`);
     }
 
+    const DEFAULT_LOCATION = 'TDP Nguyễn Úy - phường Nguyễn Úy - tỉnh Ninh Bình';
+
+    function parseFlexibleDateInput(rawVal) {
+      const raw = String(rawVal || '').trim().replace(/[-.]/g, '/');
+      if (!raw) return { day: null, month: null, year: null, formatted: '' };
+      const parts = raw.split('/').map(p => p.trim()).filter(Boolean);
+      if (parts.length === 1 && /^\d{4}$/.test(parts[0])) {
+        const year = Number(parts[0]);
+        return { day: null, month: null, year, formatted: String(year) };
+      }
+      if (parts.length === 2 && /^\d{1,2}$/.test(parts[0]) && /^\d{4}$/.test(parts[1])) {
+        const month = Number(parts[0]);
+        const year = Number(parts[1]);
+        return { day: null, month, year, formatted: `${String(month).padStart(2, '0')}/${year}` };
+      }
+      if (parts.length === 3 && /^\d{1,2}$/.test(parts[0]) && /^\d{1,2}$/.test(parts[1]) && /^\d{4}$/.test(parts[2])) {
+        const day = Number(parts[0]);
+        const month = Number(parts[1]);
+        const year = Number(parts[2]);
+        return { day, month, year, formatted: `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}` };
+      }
+      const yMatch = raw.match(/(\d{4})/);
+      return { day: null, month: null, year: yMatch ? Number(yMatch[1]) : null, formatted: raw };
+    }
+
+    function convertSolarToLunarMemorial(day, month, year) {
+      try {
+        const dt = new Date(year, month - 1, day);
+        const fmt = new Intl.DateTimeFormat('vi-VN-u-ca-chinese', { day: '2-digit', month: 'numeric' });
+        const parts = fmt.formatToParts(dt);
+        const lDay = (parts.find(p => p.type === 'day')?.value || '').padStart(2, '0');
+        const lMonth = (parts.find(p => p.type === 'month')?.value || '').padStart(2, '0');
+        if (lDay && lMonth) return `${lDay}/${lMonth} ÂL`;
+      } catch (_) {}
+      return '';
+    }
+
+    function syncDatesFromTopInputs() {
+      const bParsed = parseFlexibleDateInput(document.getElementById('fBirthInput')?.value || '');
+      const dParsed = parseFlexibleDateInput(document.getElementById('fDeathInput')?.value || '');
+
+      const fBirthHidden = document.getElementById('fBirth');
+      const fBirthDateEl = document.getElementById('fBirthDate');
+      if (fBirthHidden) fBirthHidden.value = bParsed.year || '';
+      if (fBirthDateEl) fBirthDateEl.value = bParsed.formatted || '';
+
+      const fDeathHidden = document.getElementById('fDeath');
+      const fMemorialEl = document.getElementById('fMemorialDay');
+      if (fDeathHidden) fDeathHidden.value = dParsed.year || '';
+      if (fMemorialEl && dParsed.day && dParsed.month && dParsed.year) {
+        const lunar = convertSolarToLunarMemorial(dParsed.day, dParsed.month, dParsed.year);
+        if (lunar) fMemorialEl.value = lunar;
+      }
+    }
+
     function openMemberModal(person, preset = null) {
       document.getElementById('memberForm').reset();
       pendingRelationPreset = preset;
@@ -2322,6 +2379,8 @@
         document.getElementById('fGen').value = person.generation || 1;
         document.getElementById('fBirth').value = person.birthYear || '';
         document.getElementById('fDeath').value = person.deathYear || '';
+        document.getElementById('fBirthInput').value = person.birthDate || (person.birthYear ? String(person.birthYear) : '');
+        document.getElementById('fDeathInput').value = person.deathDate || (person.deathYear ? String(person.deathYear) : '');
         document.getElementById('fBranch').value = person.branch || '';
         document.getElementById('fFather').value = person.fatherId || '';
         document.getElementById('fMother').value = person.motherId || '';
@@ -2332,8 +2391,8 @@
         document.getElementById('fBirthOrder').value = person.birthOrder || '';
         document.getElementById('fTabooName').value = person.tabooName || '';
         document.getElementById('fCourtesyName').value = person.courtesyName || '';
-        document.getElementById('fHometown').value = person.hometown || '';
-        document.getElementById('fBirthPlace').value = person.birthPlace || '';
+        document.getElementById('fHometown').value = person.hometown || DEFAULT_LOCATION;
+        document.getElementById('fBirthPlace').value = person.birthPlace || DEFAULT_LOCATION;
         document.getElementById('fDeathPlace').value = person.deathPlace || '';
         document.getElementById('fOccupation').value = person.occupation || '';
         document.getElementById('fTitleDegree').value = person.titleDegree || '';
@@ -2356,6 +2415,10 @@
         if (preset?.spouseId) document.getElementById('fSpouses').value = preset.spouseId;
         if (preset?.gender) document.getElementById('fGender').value = preset.gender;
         if (preset?.notes) document.getElementById('fNotes').value = preset.notes;
+        document.getElementById('fBirthInput').value = '';
+        document.getElementById('fDeathInput').value = '';
+        document.getElementById('fHometown').value = DEFAULT_LOCATION;
+        document.getElementById('fBirthPlace').value = DEFAULT_LOCATION;
       }
       const currentGen = person ? (person.generation || 1) : (preset?.generation || 1);
       const currentId = person ? person.id : '';
@@ -2398,6 +2461,7 @@
         showToast('Tài khoản hiện tại không có quyền sửa chi/phái này.');
         return;
       }
+      syncDatesFromTopInputs();
       const existing = mode === 'edit' ? memberMap.get(document.getElementById('fId').value.trim().toUpperCase()) : null;
       const fatherId = document.getElementById('fFather').value.trim().toUpperCase();
       const motherId = document.getElementById('fMother').value.trim().toUpperCase();
@@ -2420,6 +2484,7 @@
         manualGeneration: existing ? Boolean(existing.manualGeneration) : false,
         birthYear: document.getElementById('fBirth').value ? Number(document.getElementById('fBirth').value) : null,
         deathYear: document.getElementById('fDeath').value ? Number(document.getElementById('fDeath').value) : null,
+        deathDate: (parseFlexibleDateInput(document.getElementById('fDeathInput')?.value || '').formatted) || '',
         branch: document.getElementById('fBranch').value.trim(),
         fatherId,
         motherId,
@@ -2430,8 +2495,8 @@
         birthOrder: document.getElementById('fBirthOrder')?.value ? Number(document.getElementById('fBirthOrder').value) : null,
         tabooName: document.getElementById('fTabooName').value.trim(),
         courtesyName: document.getElementById('fCourtesyName').value.trim(),
-        hometown: document.getElementById('fHometown').value.trim(),
-        birthPlace: document.getElementById('fBirthPlace').value.trim(),
+        hometown: document.getElementById('fHometown').value.trim() || DEFAULT_LOCATION,
+        birthPlace: document.getElementById('fBirthPlace').value.trim() || DEFAULT_LOCATION,
         deathPlace: document.getElementById('fDeathPlace').value.trim(),
         occupation: document.getElementById('fOccupation').value.trim(),
         titleDegree: document.getElementById('fTitleDegree').value.trim(),
@@ -3781,7 +3846,7 @@
     const STORAGE_AUTH_KEY = 'vietnam_family_tree_v13_auth';
     const STORAGE_CLOUD_KEY = 'vietnam_family_tree_v13_cloud';
     const STORAGE_LOGS_KEY = 'vietnam_family_tree_v13_logs';
-    const DEFAULT_CLOUD_ENDPOINT = 'https://script.google.com/macros/s/AKfycbym_uB2txXTA5V9IT6SkwrIjiHpveKxCHDHite_NOIMQv_YRAyJDDryOTxhZmPI1mTHbg/exec';
+    const DEFAULT_CLOUD_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxC-1Q96Rl7N3BSVDjevEHSbpDl-c-TwPs0p0WpVtPf0vZXtG_UnALSbJiRy_TU55dovw/exec';
 
     let authSession = { user: 'Khách', role: 'viewer', pin: '', allowedBranches: [] };
     let cloudConfig = { url: '', key: '', lastSync: '' };
@@ -4282,7 +4347,7 @@
       const statusEl = document.getElementById('p4CloudStatus');
       if (isAuto && statusEl) statusEl.textContent = `Đang tự động đẩy dữ liệu lên Drive...`;
       try {
-        const snapshot = { version: 'v46', metadata: familyMeta, currentRootId, branchInfos, members };
+        const snapshot = { version: 'v47', metadata: familyMeta, currentRootId, branchInfos, members };
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -4447,7 +4512,7 @@
     function exportFullBackupSnapshot() {
       const snapshot = {
         exportedAt: new Date().toISOString(),
-        version: 'v46',
+        version: 'v47',
         metadata: familyMeta,
         currentRootId,
         branchInfos,
