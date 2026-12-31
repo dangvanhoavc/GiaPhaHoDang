@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gia Phả Họ Đặng - Thôn Đức Mộ</title>
+  <title>Gia Phả Việt Nam — v40 (Xếp cây gọn theo biên từng tầng)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -552,7 +552,7 @@
             </div>
           </div>
           <div class="flex items-center gap-3">
-            <img id="fAvatarPreview" src="" alt="Xem trước" class="hidden w-12 h-12 avatar-circle border border-brass-400/70 bg-white" />
+            <img id="fAvatarPreview" src="" alt="Xem trước" referrerpolicy="no-referrer" class="hidden w-12 h-12 avatar-circle border border-brass-400/70 bg-white" />
             <div id="fAvatarFallback" class="w-12 h-12 rounded-full bg-cream-200 border border-cream-300 flex items-center justify-center text-wood-600 font-bold text-sm shrink-0">?</div>
             <div class="flex-1 space-y-1.5 min-w-0">
               <div id="fAvatarCustomControls" class="space-y-1.5">
@@ -2872,6 +2872,27 @@
       if (e.target.id === id) closeModal(id);
     }
 
+    function normalizeAvatarUrl(url) {
+      let s = String(url || '').trim();
+      if (!s) return '';
+      // Nếu là data URI (base64 cục bộ) thì giữ nguyên
+      if (/^data:image\//i.test(s)) return s;
+      // Tự động chuyển link Google Drive (view / open / uc) sang link nhúng ảnh trực tiếp (lh3.googleusercontent.com)
+      const drivePatterns = [
+        /drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i,
+        /drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/i,
+        /drive\.google\.com\/uc\?.*?id=([a-zA-Z0-9_-]+)/i,
+        /drive\.google\.com\/thumbnail\?.*?id=([a-zA-Z0-9_-]+)/i,
+      ];
+      for (const re of drivePatterns) {
+        const m = s.match(re);
+        if (m && m[1]) {
+          return `https://lh3.googleusercontent.com/d/${m[1]}=s256`;
+        }
+      }
+      return s;
+    }
+
     function getInitials(name) {
       const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
       if (!parts.length) return '?';
@@ -2879,12 +2900,12 @@
     }
 
     function getEffectiveAvatarUrl(person) {
-      const own = person?.avatar ? String(person.avatar).trim() : '';
+      const own = person?.avatar ? normalizeAvatarUrl(person.avatar) : '';
       if (own) return own;
       if (defaultAvatarsConfig?.enabled) {
         return person?.gender === 'F'
-          ? String(defaultAvatarsConfig.femaleUrl || '').trim()
-          : String(defaultAvatarsConfig.maleUrl || '').trim();
+          ? normalizeAvatarUrl(defaultAvatarsConfig.femaleUrl)
+          : normalizeAvatarUrl(defaultAvatarsConfig.maleUrl);
       }
       return '';
     }
@@ -2895,7 +2916,7 @@
       const effectiveSrc = getEffectiveAvatarUrl(person);
       if (effectiveSrc) {
         const src = escapeHtml(effectiveSrc);
-        return `<img src="${src}" alt="${escapeHtml(person?.name || '')}" loading="lazy"
+        return `<img src="${src}" alt="${escapeHtml(person?.name || '')}" loading="lazy" referrerpolicy="no-referrer"
                      onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
                      class="${sizeClass} avatar-circle border border-brass-400/70 bg-cream-100" />
                 <span style="display:none" class="${sizeClass} rounded-full border ${bgClass} items-center justify-center font-bold ${textClass} shrink-0">${fallbackText}</span>`;
@@ -2912,8 +2933,8 @@
     }
 
     function updateDefaultAvatarPreview() {
-      const mUrl = document.getElementById('defAvatarMaleUrl').value.trim();
-      const fUrl = document.getElementById('defAvatarFemaleUrl').value.trim();
+      const mUrl = normalizeAvatarUrl(document.getElementById('defAvatarMaleUrl').value);
+      const fUrl = normalizeAvatarUrl(document.getElementById('defAvatarFemaleUrl').value);
       const mImg = document.getElementById('defAvatarMalePreview');
       const fImg = document.getElementById('defAvatarFemalePreview');
       if (mUrl) { mImg.src = mUrl; mImg.classList.remove('hidden'); } else { mImg.classList.add('hidden'); }
@@ -2924,8 +2945,8 @@
       e.preventDefault();
       defaultAvatarsConfig = {
         enabled: document.getElementById('defAvatarEnabled').checked,
-        maleUrl: document.getElementById('defAvatarMaleUrl').value.trim(),
-        femaleUrl: document.getElementById('defAvatarFemaleUrl').value.trim(),
+        maleUrl: normalizeAvatarUrl(document.getElementById('defAvatarMaleUrl').value),
+        femaleUrl: normalizeAvatarUrl(document.getElementById('defAvatarFemaleUrl').value),
       };
       saveToStorage();
       renderSidebarList();
@@ -2938,8 +2959,8 @@
 
     function getDefaultAvatarByGender(gender) {
       return gender === 'F'
-        ? String(defaultAvatarsConfig.femaleUrl || '').trim()
-        : String(defaultAvatarsConfig.maleUrl || '').trim();
+        ? normalizeAvatarUrl(defaultAvatarsConfig.femaleUrl)
+        : normalizeAvatarUrl(defaultAvatarsConfig.maleUrl);
     }
 
     function getSelectedAvatarMode() {
@@ -3005,16 +3026,31 @@
     }
 
     function updateAvatarPreview() {
-      const val = document.getElementById('fAvatar').value.trim();
+      const raw = document.getElementById('fAvatar').value.trim();
+      const val = normalizeAvatarUrl(raw);
       const img = document.getElementById('fAvatarPreview');
       const fb = document.getElementById('fAvatarFallback');
       if (val) {
+        img.onerror = () => {
+          img.classList.add('hidden');
+          fb.classList.remove('hidden');
+          fb.textContent = '!';
+          fb.title = 'Không tải được ảnh. Kiểm tra lại đường dẫn hoặc quyền chia sẻ công khai.';
+        };
+        img.onload = () => {
+          img.classList.remove('hidden');
+          fb.classList.add('hidden');
+          fb.textContent = '?';
+          fb.title = '';
+        };
         img.src = val;
         img.classList.remove('hidden');
         fb.classList.add('hidden');
       } else {
         img.removeAttribute('src');
         img.classList.add('hidden');
+        fb.textContent = '?';
+        fb.title = '';
         fb.classList.remove('hidden');
       }
     }
@@ -3290,48 +3326,7 @@
           </table>
           <div class="bio-title">Tiểu sử & Ghi chú</div>
           <div class="bio-box">${safeNotes}</div>
-        
-  <!-- Modal Ảnh đại diện mặc định Nam / Nữ -->
-  <div id="defaultAvatarModal" class="fixed inset-0 z-50 hidden bg-wood-950/60 backdrop-blur-xs flex items-start justify-center p-4 pt-6 sm:pt-10 overflow-y-auto" onclick="closeOnBackdrop(event, 'defaultAvatarModal')">
-    <div class="bg-cream-50 border border-brass-400/50 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
-      <div class="bg-wood-900 text-cream-50 px-5 py-3.5 flex items-center justify-between border-b border-brass-400/40">
-        <h3 class="font-serif text-lg font-bold">Ảnh đại diện mặc định (Nam / Nữ)</h3>
-        <button onclick="closeModal('defaultAvatarModal')" class="text-cream-200 hover:text-white text-xl leading-none px-2">✕</button>
-      </div>
-      <form onsubmit="saveDefaultAvatarConfig(event)" class="p-5 space-y-4 text-sm">
-        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-white border border-cream-300 cursor-pointer">
-          <input id="defAvatarEnabled" type="checkbox" class="rounded border-cream-300 w-4 h-4 accent-wood-900" />
-          <span class="font-semibold text-wood-900">Tự động gắn ảnh mặc định cho người chưa có ảnh</span>
-        </label>
-
-        <div class="space-y-2">
-          <label class="block text-xs font-semibold text-wood-700">Link ảnh mặc định Nam</label>
-          <div class="flex items-center gap-3">
-            <img id="defAvatarMalePreview" src="" alt="Nam" class="w-11 h-11 avatar-circle border border-sky-300 bg-sky-50 shrink-0" />
-            <input id="defAvatarMaleUrl" oninput="updateDefaultAvatarPreview()" class="flex-1 px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs" placeholder="https://..." />
-          </div>
-        </div>
-
-        <div class="space-y-2">
-          <label class="block text-xs font-semibold text-wood-700">Link ảnh mặc định Nữ</label>
-          <div class="flex items-center gap-3">
-            <img id="defAvatarFemalePreview" src="" alt="Nữ" class="w-11 h-11 avatar-circle border border-rose-300 bg-rose-50 shrink-0" />
-            <input id="defAvatarFemaleUrl" oninput="updateDefaultAvatarPreview()" class="flex-1 px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs" placeholder="https://..." />
-          </div>
-        </div>
-
-        <p class="text-[11px] text-wood-600">
-          Áp dụng tự động trên cây gia phả, danh sách tìm kiếm và hồ sơ chi tiết cho những thành viên đang để trống trường <strong>Ảnh đại diện</strong>. Không ghi đè ảnh riêng đã tải lên.
-        </p>
-
-        <div class="flex justify-end gap-2 pt-1">
-          <button type="button" onclick="closeModal('defaultAvatarModal')" class="px-4 py-2 rounded-lg bg-cream-200 text-wood-900 text-xs font-medium">Hủy</button>
-          <button type="submit" class="px-4 py-2 rounded-lg bg-wood-900 hover:bg-wood-800 text-brass-400 text-xs font-semibold border border-brass-400/50">Lưu cài đặt</button>
-        </div>
-      </form>
-    </div>
-  </div>
-</body></html>
+        </body></html>
       `;
 
       const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword;charset=utf-8' });
@@ -4677,5 +4672,47 @@
       </div>
     </div>
   </div>
+
+  <!-- Modal Ảnh đại diện mặc định Nam / Nữ -->
+  <div id="defaultAvatarModal" class="fixed inset-0 z-50 hidden bg-wood-950/60 backdrop-blur-xs flex items-start justify-center p-4 pt-6 sm:pt-10 overflow-y-auto" onclick="closeOnBackdrop(event, 'defaultAvatarModal')">
+    <div class="bg-cream-50 border border-brass-400/50 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+      <div class="bg-wood-900 text-cream-50 px-5 py-3.5 flex items-center justify-between border-b border-brass-400/40">
+        <h3 class="font-serif text-lg font-bold">Ảnh đại diện mặc định (Nam / Nữ)</h3>
+        <button onclick="closeModal('defaultAvatarModal')" class="text-cream-200 hover:text-white text-xl leading-none px-2">✕</button>
+      </div>
+      <form onsubmit="saveDefaultAvatarConfig(event)" class="p-5 space-y-4 text-sm">
+        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-white border border-cream-300 cursor-pointer">
+          <input id="defAvatarEnabled" type="checkbox" class="rounded border-cream-300 w-4 h-4 accent-wood-900" />
+          <span class="font-semibold text-wood-900">Tự động gắn ảnh mặc định cho người chưa có ảnh</span>
+        </label>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-semibold text-wood-700">Link ảnh mặc định Nam</label>
+          <div class="flex items-center gap-3">
+            <img id="defAvatarMalePreview" src="" alt="Nam" referrerpolicy="no-referrer" class="w-11 h-11 avatar-circle border border-sky-300 bg-sky-50 shrink-0" />
+            <input id="defAvatarMaleUrl" oninput="updateDefaultAvatarPreview()" class="flex-1 px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs" placeholder="https://..." />
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-semibold text-wood-700">Link ảnh mặc định Nữ</label>
+          <div class="flex items-center gap-3">
+            <img id="defAvatarFemalePreview" src="" alt="Nữ" referrerpolicy="no-referrer" class="w-11 h-11 avatar-circle border border-rose-300 bg-rose-50 shrink-0" />
+            <input id="defAvatarFemaleUrl" oninput="updateDefaultAvatarPreview()" class="flex-1 px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs" placeholder="https://..." />
+          </div>
+        </div>
+
+        <p class="text-[11px] text-wood-600">
+          Áp dụng tự động trên cây gia phả, danh sách tìm kiếm và hồ sơ chi tiết cho những thành viên đang để trống trường <strong>Ảnh đại diện</strong>. Không ghi đè ảnh riêng đã tải lên.
+        </p>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeModal('defaultAvatarModal')" class="px-4 py-2 rounded-lg bg-cream-200 text-wood-900 text-xs font-medium">Hủy</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-wood-900 hover:bg-wood-800 text-brass-400 text-xs font-semibold border border-brass-400/50">Lưu cài đặt</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
 </body>
 </html>
