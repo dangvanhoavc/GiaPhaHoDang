@@ -3331,16 +3331,18 @@
       return rootMember?.name ? String(rootMember.name).trim() : 'Chưa cập nhật';
     }
 
-    function updateHeaderStats() {
-      const gens = new Set(members.map(m => m.generation).filter(Boolean));
-      const branches = new Set(members.map(m => m.branch).filter(Boolean));
-      const issues = runAuditChecks();
-      document.getElementById('auditBadge').textContent = String(issues.length);
-      const subPrefix = familyMeta.subtitle ? `${familyMeta.subtitle} • ` : '';
-      const clanHead = getCurrentClanHead();
-      document.getElementById('headerStats').textContent =
-        `${subPrefix}${members.length} thành viên • ${gens.size} đời • ${branches.size} chi/phái • Trưởng họ: ${clanHead}`;
-    }
+        function updateHeaderStats() {
+          const gens = new Set(members.map(m => m.generation).filter(Boolean));
+          const branches = new Set(members.map(m => m.branch).filter(Boolean));
+          const livingCount = members.filter(m => !m.deathYear).length;
+          const issues = runAuditChecks();
+          document.getElementById('auditBadge').textContent = String(issues.length);
+          const subPrefix = familyMeta.subtitle ? `${familyMeta.subtitle} • ` : '';
+          const clanHead = getCurrentClanHead();
+          document.getElementById('headerStats').textContent =
+            `${subPrefix}${livingCount}/${members.length} thành viên còn sống • ${gens.size} đời • ${branches.size} chi/phái • Trưởng họ: ${clanHead}`;
+        }
+
 
     function closeModal(id) {
       document.getElementById(id).classList.add('hidden');
