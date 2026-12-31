@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gia Phả Việt Nam — v36 (Thẻ dọc gọn & Tối ưu chiều ngang)</title>
+  <title>Gia Phả Việt Nam — v40 (Xếp cây gọn theo biên từng tầng)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -79,11 +79,11 @@
       touch-action: none;
     }
     .tree-children {
-      gap: 10px;
+      gap: 6px;
     }
     @media (min-width: 640px) {
       .tree-children {
-        gap: 18px;
+        gap: 10px;
       }
     }
     .tree-connector-svg {
@@ -103,6 +103,19 @@
     }
     .tree-connector-arrow {
       fill: rgba(92, 63, 46, 0.72);
+    }
+    .tidy-tree-canvas {
+      position: relative;
+      margin: 0 auto;
+    }
+    .tidy-tree-item {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform-origin: top left;
     }
     .avatar-circle {
       object-fit: cover;
@@ -178,7 +191,7 @@
           <div class="flex items-center gap-2 min-w-0">
             <h1 id="familyTitle" onclick="openRenameModal()" title="Nhấn để đổi tên gia phả"
                 class="cursor-pointer font-serif text-base sm:text-lg font-bold tracking-wide text-cream-50 hover:text-brass-400 truncate transition flex items-center gap-1.5">
-              <span id="familyTitleText">Gia Phả Việt Nam — v36</span>
+              <span id="familyTitleText">Gia Phả Việt Nam — v40</span>
               <span class="text-xs text-brass-400/80 font-sans">✎</span>
             </h1>
             <button onclick="openRenameModal()"
@@ -293,15 +306,19 @@
             <label class="text-xs font-medium text-wood-700 ml-1">Mặc định:</label>
             <select id="defaultDepthSelect" class="px-2.5 py-1.5 rounded-lg bg-cream-50 border border-cream-300 text-xs sm:text-sm text-wood-900">
               <option value="2">Đời 1–2</option>
-              <option value="3" selected>Đời 1–3</option>
+              <option value="3">Đời 1–3</option>
               <option value="4">Đời 1–4</option>
-              <option value="99">Tất cả nhánh</option>
+              <option value="99" selected>Tất cả nhánh</option>
             </select>
 
             <label class="inline-flex items-center gap-1.5 text-xs font-medium text-wood-800 ml-1 cursor-pointer">
               <input id="hideSpousesToggle" type="checkbox" class="rounded border-cream-300" onchange="renderTree()" />
               <span>Ẩn vợ/chồng</span>
             </label>
+            <button type="button" onclick="openDefaultAvatarModal()" title="Cài đặt ảnh đại diện mặc định Nam/Nữ cho người chưa có ảnh"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cream-50 hover:bg-cream-200 border border-cream-300 text-xs font-medium text-wood-800 ml-1">
+              <span>🖼️ Ảnh mặc định</span>
+            </button>
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5">            
@@ -496,7 +513,7 @@
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">Giới tính</label>
-            <select id="fGender" class="w-full px-2.5 py-2 rounded-lg bg-white border border-cream-300">
+            <select id="fGender" onchange="onMemberGenderChange()" class="w-full px-2.5 py-2 rounded-lg bg-white border border-cream-300">
               <option value="M">Nam</option>
               <option value="F">Nữ</option>
             </select>
@@ -516,23 +533,42 @@
         </div>
 
         <!-- Ảnh đại diện -->
-        <div class="p-3 rounded-xl bg-cream-100 border border-cream-300 space-y-2">
-          <label class="block text-xs font-semibold text-wood-700">Ảnh đại diện (URL, đường dẫn <code>images/P001.jpg</code>, hoặc tải ảnh từ máy)</label>
+        <div class="p-3 rounded-xl bg-cream-100 border border-cream-300 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="block text-xs font-semibold text-wood-700">Ảnh đại diện</label>
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-cream-300 cursor-pointer hover:bg-cream-50">
+                <input type="radio" name="fAvatarMode" value="none" onchange="onAvatarModeChange()" class="accent-wood-900" />
+                <span>Để trống</span>
+              </label>
+              <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-cream-300 cursor-pointer hover:bg-cream-50">
+                <input type="radio" name="fAvatarMode" value="default" onchange="onAvatarModeChange()" class="accent-wood-900" />
+                <span>Ảnh mặc định (Nam/Nữ)</span>
+              </label>
+              <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-cream-300 cursor-pointer hover:bg-cream-50">
+                <input type="radio" name="fAvatarMode" value="custom" onchange="onAvatarModeChange()" class="accent-wood-900" />
+                <span>Tự tải lên / Dán link</span>
+              </label>
+            </div>
+          </div>
           <div class="flex items-center gap-3">
             <img id="fAvatarPreview" src="" alt="Xem trước" class="hidden w-12 h-12 avatar-circle border border-brass-400/70 bg-white" />
             <div id="fAvatarFallback" class="w-12 h-12 rounded-full bg-cream-200 border border-cream-300 flex items-center justify-center text-wood-600 font-bold text-sm shrink-0">?</div>
             <div class="flex-1 space-y-1.5 min-w-0">
-              <input id="fAvatar" class="w-full px-3 py-1.5 rounded-lg bg-white border border-cream-300 text-xs"
-                     placeholder="images/P001.jpg hoặc https://..." oninput="updateAvatarPreview()" />
-              <div class="flex flex-wrap items-center gap-2">
-                <label class="px-2.5 py-1 rounded-lg bg-wood-900 hover:bg-wood-800 text-cream-50 text-[11px] font-medium cursor-pointer">
-                  Chọn ảnh từ máy (tự nén)
-                  <input id="fAvatarFile" type="file" accept="image/*" class="hidden" onchange="handleAvatarUpload(event)" />
-                </label>
-                <button type="button" onclick="clearAvatarField()" class="px-2.5 py-1 rounded-lg bg-cream-200 hover:bg-cream-300 text-wood-800 text-[11px]">
-                  Xóa ảnh
-                </button>
+              <div id="fAvatarCustomControls" class="space-y-1.5">
+                <input id="fAvatar" class="w-full px-3 py-1.5 rounded-lg bg-white border border-cream-300 text-xs"
+                       placeholder="images/P001.jpg hoặc https://..." oninput="onCustomAvatarInput()" />
+                <div class="flex flex-wrap items-center gap-2">
+                  <label class="px-2.5 py-1 rounded-lg bg-wood-900 hover:bg-wood-800 text-cream-50 text-[11px] font-medium cursor-pointer">
+                    Chọn ảnh từ máy (tự nén)
+                    <input id="fAvatarFile" type="file" accept="image/*" class="hidden" onchange="handleAvatarUpload(event)" />
+                  </label>
+                  <button type="button" onclick="clearAvatarField()" class="px-2.5 py-1 rounded-lg bg-cream-200 hover:bg-cream-300 text-wood-800 text-[11px]">
+                    Xóa ảnh
+                  </button>
+                </div>
               </div>
+              <p id="fAvatarModeHint" class="hidden text-[11px] text-wood-600"></p>
             </div>
           </div>
         </div>
@@ -758,10 +794,16 @@
     const STORAGE_ROOT_KEY = 'vietnam_family_tree_v1_root';
     const STORAGE_META_KEY = 'vietnam_family_tree_v1_meta';
     const STORAGE_BRANCHES_KEY = 'vietnam_family_tree_v1_branches';
+    const STORAGE_DEFAULT_AVATARS_KEY = 'vietnam_family_tree_v1_default_avatars';
     let branchInfos = {};
+    let defaultAvatarsConfig = {
+      enabled: false,
+      maleUrl: 'https://drive.google.com/file/d/17rfbCYfcbAoE-Cm3uHK3FQwOsd5QY5R1/view?usp=drive_link',
+      femaleUrl: 'https://drive.google.com/file/d/12ybV9YKuXL8Ce7yFonhyaFAJF1iCnUtc/view?usp=drive_link',
+    };
 
     const DEFAULT_META = {
-      familyName: 'Gia Phả Việt Nam — v36 (Tộc Phả Tương Tác)',
+      familyName: 'Gia Phả Việt Nam — v40 (Tộc Phả Tương Tác)',
       subtitle: 'GitHub Pages Full màn hình • Tự đồng bộ Drive',
       emblem: '譜',
     };
@@ -915,6 +957,7 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
         localStorage.setItem(STORAGE_META_KEY, JSON.stringify(familyMeta));
         localStorage.setItem(STORAGE_BRANCHES_KEY, JSON.stringify(branchInfos));
+        localStorage.setItem(STORAGE_DEFAULT_AVATARS_KEY, JSON.stringify(defaultAvatarsConfig));
         if (currentRootId) localStorage.setItem(STORAGE_ROOT_KEY, currentRootId);
       } catch (err) {
         showToast('Không thể lưu vào localStorage: ' + err.message);
@@ -965,6 +1008,13 @@
           }
           const rawBranches = localStorage.getItem(STORAGE_BRANCHES_KEY);
           if (rawBranches) branchInfos = JSON.parse(rawBranches) || {};
+          const rawDefAv = localStorage.getItem(STORAGE_DEFAULT_AVATARS_KEY);
+          if (rawDefAv) {
+            const parsedDefAv = JSON.parse(rawDefAv);
+            if (parsedDefAv && typeof parsedDefAv === 'object') {
+              defaultAvatarsConfig = { ...defaultAvatarsConfig, ...parsedDefAv };
+            }
+          }
         }
       } catch (_) {}
 
@@ -1154,7 +1204,7 @@
 
     function collapseToDefault() {
       expandedIds.clear();
-      const maxDepth = Number(document.getElementById('defaultDepthSelect').value || 3);
+      const maxDepth = Number(document.getElementById('defaultDepthSelect').value || 99);
       const queue = [{ id: currentRootId, depth: 1 }];
       const seen = new Set();
       while (queue.length) {
@@ -1194,6 +1244,150 @@
       renderTree();
     }
 
+    function layoutTidySubtree(nodeData, gapX = 12, gapY = 58) {
+      // nodeData: { id, w, h, children: [...] }
+      // Each node stores: x (center offset relative to its own subtree root's left=0), y (top),
+      // leftContour: [minX at depth 0, 1, ...], rightContour: [maxX at depth 0, 1, ...]
+      const halfW = nodeData.w / 2;
+      if (!nodeData.children || nodeData.children.length === 0) {
+        nodeData.localX = 0;
+        nodeData.leftContour = [-halfW];
+        nodeData.rightContour = [halfW];
+        return;
+      }
+
+      // Recursively layout each child
+      for (const ch of nodeData.children) {
+        layoutTidySubtree(ch, gapX, gapY);
+      }
+
+      // Place children left-to-right by comparing per-level contours
+      const children = nodeData.children;
+      children[0].shiftX = 0;
+      let mergedLeft = children[0].leftContour.slice();
+      let mergedRight = children[0].rightContour.slice();
+
+      for (let i = 1; i < children.length; i++) {
+        const ch = children[i];
+        const overlapDepth = Math.min(mergedRight.length, ch.leftContour.length);
+        let maxPush = -Infinity;
+        for (let d = 0; d < overlapDepth; d++) {
+          const needed = mergedRight[d] + gapX - ch.leftContour[d];
+          if (needed > maxPush) maxPush = needed;
+        }
+        if (maxPush === -Infinity) maxPush = mergedRight[0] + gapX - ch.leftContour[0];
+        // Also ensure parent centers nicely with non-negative gap even if subtrees are disjoint in depth
+        ch.shiftX = maxPush;
+
+        const newLen = Math.max(mergedRight.length, ch.rightContour.length);
+        const nextLeft = [];
+        const nextRight = [];
+        for (let d = 0; d < newLen; d++) {
+          const l1 = d < mergedLeft.length ? mergedLeft[d] : Infinity;
+          const l2 = d < ch.leftContour.length ? ch.leftContour[d] + ch.shiftX : Infinity;
+          nextLeft.push(Math.min(l1, l2));
+
+          const r1 = d < mergedRight.length ? mergedRight[d] : -Infinity;
+          const r2 = d < ch.rightContour.length ? ch.rightContour[d] + ch.shiftX : -Infinity;
+          nextRight.push(Math.max(r1, r2));
+        }
+        mergedLeft = nextLeft;
+        mergedRight = nextRight;
+      }
+
+      // Center parent above its direct children (first & last child centers)
+      const firstCenter = children[0].shiftX;
+      const lastCenter = children[children.length - 1].shiftX;
+      const mid = (firstCenter + lastCenter) / 2;
+
+      for (const ch of children) {
+        ch.shiftX -= mid;
+      }
+
+      const finalLeft = [-halfW];
+      const finalRight = [halfW];
+      for (let d = 0; d < mergedLeft.length; d++) {
+        finalLeft.push(mergedLeft[d] - mid);
+        finalRight.push(mergedRight[d] - mid);
+      }
+
+      nodeData.localX = 0;
+      nodeData.leftContour = finalLeft;
+      nodeData.rightContour = finalRight;
+    }
+
+    function applyTidyLayoutToDom(rootId, canvasEl) {
+      if (!canvasEl) return;
+      const gapX = window.innerWidth < 640 ? 8 : 12;
+      const gapY = window.innerWidth < 640 ? 52 : 60;
+
+      // Measure every rendered node unit wrapper
+      const allItems = canvasEl.querySelectorAll(':scope > .tidy-tree-item');
+      const itemById = new Map();
+      allItems.forEach(el => {
+        const nid = el.getAttribute('data-node-id');
+        if (nid) itemById.set(nid, el);
+      });
+
+      const buildMeasureTree = (id, seen = new Set()) => {
+        const el = itemById.get(id);
+        if (!el || seen.has(id)) return null;
+        seen.add(id);
+        const w = el.offsetWidth || 136;
+        const h = el.offsetHeight || 108;
+        const kidIdsAttr = el.getAttribute('data-child-ids') || '';
+        const kidIds = kidIdsAttr ? kidIdsAttr.split(',').filter(Boolean) : [];
+        const children = kidIds.map(kid => buildMeasureTree(kid, seen)).filter(Boolean);
+        return { id, el, w, h, children };
+      };
+
+      const rootNode = buildMeasureTree(rootId);
+      if (!rootNode) return;
+
+      layoutTidySubtree(rootNode, gapX, gapY);
+
+      // Compute max height per depth so every row aligns cleanly
+      const levelHeights = [];
+      const collectHeights = (node, depth = 0) => {
+        levelHeights[depth] = Math.max(levelHeights[depth] || 0, node.h);
+        for (const ch of node.children) collectHeights(ch, depth + 1);
+      };
+      collectHeights(rootNode, 0);
+
+      const levelTops = [0];
+      for (let d = 1; d < levelHeights.length; d++) {
+        levelTops[d] = levelTops[d - 1] + levelHeights[d - 1] + gapY;
+      }
+
+      // Assign absolute positions and compute bounding box
+      let minX = Infinity, maxX = -Infinity, maxY = 0;
+      const placements = [];
+      const assignPos = (node, centerX, depth = 0) => {
+        const left = centerX - node.w / 2;
+        const top = levelTops[depth];
+        minX = Math.min(minX, left);
+        maxX = Math.max(maxX, left + node.w);
+        maxY = Math.max(maxY, top + node.h);
+        placements.push({ el: node.el, left, top });
+        for (const ch of node.children) {
+          assignPos(ch, centerX + (ch.shiftX || 0), depth + 1);
+        }
+      };
+      assignPos(rootNode, 0, 0);
+
+      const pad = 8;
+      const offsetX = -minX + pad;
+      for (const p of placements) {
+        p.el.style.left = `${Math.round(p.left + offsetX)}px`;
+        p.el.style.top = `${Math.round(p.top)}px`;
+      }
+
+      const totalW = Math.ceil(maxX - minX + pad * 2);
+      const totalH = Math.ceil(maxY + pad);
+      canvasEl.style.width = `${totalW}px`;
+      canvasEl.style.height = `${totalH}px`;
+    }
+
     function renderTree() {
       const container = document.getElementById('treeContainer');
       const root = memberMap.get(currentRootId);
@@ -1202,17 +1396,20 @@
         return;
       }
 
+      const hideSpouses = document.getElementById('hideSpousesToggle')?.checked;
+      const itemsHtml = [];
       const visited = new Set();
-      const buildNodeHtml = (id, depth = 1) => {
+
+      const collectNodeHtml = (id, depth = 1) => {
         const person = memberMap.get(id);
-        if (!person) return '';
+        if (!person) return;
         const isCycle = visited.has(id);
         visited.add(id);
 
-        const hideSpouses = document.getElementById('hideSpousesToggle')?.checked;
         const spouses = hideSpouses ? [] : (person.spouses || []).map(sid => memberMap.get(sid)).filter(Boolean);
         const kids = isCycle ? [] : (childrenMap.get(id) || []);
         const isExpanded = expandedIds.has(id);
+        const renderedKids = (isExpanded && kids.length > 0) ? kids : [];
 
         const borderAccent = person.gender === 'F' ? 'border-rose-300' : 'border-brass-500/70';
         const genderDot = person.gender === 'F' ? 'bg-rose-400' : 'bg-sky-500';
@@ -1234,19 +1431,9 @@
           </div>
         `).join('');
 
-        const kidsHtml = (isExpanded && kids.length > 0) ? `
-          <div class="tree-children pt-9 flex items-start justify-center" data-parent-id="${escapeHtml(person.id)}">
-            ${kids.map((kidId) => `
-              <div class="tree-child-slot relative flex flex-col items-center" data-child-id="${escapeHtml(kidId)}">
-                ${buildNodeHtml(kidId, depth + 1)}
-              </div>
-            `).join('')}
-          </div>
-        ` : '';
-
-        return `
-          <div class="tree-node-unit relative flex flex-col items-center" data-node-id="${escapeHtml(person.id)}">
-            <div class="flex items-center gap-1.5">
+        itemsHtml.push(`
+          <div class="tidy-tree-item" data-node-id="${escapeHtml(person.id)}" data-child-ids="${escapeHtml(renderedKids.join(','))}">
+            <div class="flex items-center gap-1">
               <div data-card-for="${escapeHtml(person.id)}" onclick="openProfile('${escapeJs(person.id)}')" oncontextmenu="openTreeContextMenu(event, '${escapeJs(person.id)}')"
                    class="node-card cursor-pointer px-2.5 py-2 rounded-xl bg-white border-2 ${borderAccent} shadow-sm min-w-[116px] sm:min-w-[136px] max-w-[138px] sm:max-w-[158px]">
                 <div class="flex flex-col items-center text-center gap-1">
@@ -1263,22 +1450,24 @@
               </div>
               ${spouseHtml}
             </div>
-
             ${kids.length > 0 ? `
               <button data-toggle-for="${escapeHtml(person.id)}" onclick="toggleNode('${escapeJs(person.id)}', event)"
                       class="-mt-2.5 z-10 px-2.5 py-0.5 rounded-full bg-wood-900 hover:bg-wood-800 text-brass-400 border border-brass-400/60 text-[11px] font-semibold shadow">
                 ${isExpanded ? `− (${kids.length})` : `+ (${kids.length})`}
               </button>
             ` : (isCycle ? '<span class="mt-1 text-[10px] text-rose-600 font-semibold">Vòng lặp</span>' : '')}
-
-            ${kidsHtml}
           </div>
-        `;
+        `);
+
+        for (const kidId of renderedKids) {
+          collectNodeHtml(kidId, depth + 1);
+        }
       };
 
       const treeMode = document.getElementById('treeModeSelect')?.value || 'descendants';
       visited.clear();
-      const descendantsHtml = buildNodeHtml(currentRootId, 1);
+      collectNodeHtml(currentRootId, 1);
+      const descendantsHtml = `<div id="tidyTreeCanvas" class="tidy-tree-canvas">${itemsHtml.join('')}</div>`;
 
       if (treeMode === 'ancestors') {
         const buildAncestorChain = (id, depth = 0) => {
@@ -1318,6 +1507,11 @@
         `;
       } else {
         container.innerHTML = descendantsHtml;
+      }
+
+      const tidyCanvas = document.getElementById('tidyTreeCanvas');
+      if (tidyCanvas) {
+        applyTidyLayoutToDom(currentRootId, tidyCanvas);
       }
       requestAnimationFrame(drawCurvedArrows);
       updateHeaderStats();
@@ -1373,17 +1567,28 @@
       const defs = document.createElementNS(svgNS, 'defs');
       svg.appendChild(defs);
 
-      const units = container.querySelectorAll('.tree-node-unit');
+      const items = container.querySelectorAll('.tidy-tree-item');
+      const cardById = new Map();
+      const itemById = new Map();
+      items.forEach(item => {
+        const nid = item.getAttribute('data-node-id');
+        if (!nid) return;
+        itemById.set(nid, item);
+        const card = item.querySelector(`div[data-card-for="${CSS.escape(nid)}"]`);
+        if (card) cardById.set(nid, card);
+      });
+
       let prevPaletteIndex = -1;
       let groupCounter = 0;
 
-      units.forEach(unit => {
-        const parentId = unit.getAttribute('data-node-id');
-        const kidsWrap = unit.querySelector(':scope > .tree-children');
-        if (!kidsWrap) return;
+      items.forEach(item => {
+        const parentId = item.getAttribute('data-node-id');
+        const kidIdsAttr = item.getAttribute('data-child-ids') || '';
+        const kidIds = kidIdsAttr ? kidIdsAttr.split(',').filter(Boolean) : [];
+        if (!kidIds.length) return;
 
-        const toggleBtn = unit.querySelector(`:scope > button[data-toggle-for="${CSS.escape(parentId)}"]`);
-        const parentCard = unit.querySelector(`:scope > div > div[data-card-for="${CSS.escape(parentId)}"]`);
+        const toggleBtn = item.querySelector(`button[data-toggle-for="${CSS.escape(parentId)}"]`);
+        const parentCard = cardById.get(parentId);
         const anchorEl = toggleBtn || parentCard;
         if (!anchorEl) return;
 
@@ -1412,10 +1617,8 @@
         const startX = (aRect.left + aRect.width / 2 - cRect.left) / scale;
         const startY = (aRect.bottom - cRect.top) / scale + 1;
 
-        const slots = kidsWrap.querySelectorAll(':scope > .tree-child-slot');
-        slots.forEach(slot => {
-          const childId = slot.getAttribute('data-child-id');
-          const childCard = slot.querySelector(`:scope > .tree-node-unit > div > div[data-card-for="${CSS.escape(childId)}"]`);
+        kidIds.forEach(childId => {
+          const childCard = cardById.get(childId);
           if (!childCard) return;
 
           const kRect = childCard.getBoundingClientRect();
@@ -1957,7 +2160,7 @@
       const currentGen = person ? (person.generation || 1) : (preset?.generation || 1);
       const currentId = person ? person.id : '';
       populateParentDatalists(currentGen, currentId);
-      updateAvatarPreview();
+      syncAvatarModeFromValue();
       document.getElementById('memberModal').classList.remove('hidden');
     }
 
@@ -2675,17 +2878,130 @@
       return (parts[parts.length - 1][0] || '?').toUpperCase();
     }
 
+    function getEffectiveAvatarUrl(person) {
+      const own = person?.avatar ? String(person.avatar).trim() : '';
+      if (own) return own;
+      if (defaultAvatarsConfig?.enabled) {
+        return person?.gender === 'F'
+          ? String(defaultAvatarsConfig.femaleUrl || '').trim()
+          : String(defaultAvatarsConfig.maleUrl || '').trim();
+      }
+      return '';
+    }
+
     function renderAvatarHtml(person, sizeClass = 'w-9 h-9', textClass = 'text-xs') {
       const bgClass = person?.gender === 'F' ? 'bg-rose-100 text-rose-800 border-rose-200' : 'bg-sky-100 text-sky-900 border-sky-200';
       const fallbackText = escapeHtml(getInitials(person?.name));
-      if (person?.avatar && String(person.avatar).trim()) {
-        const src = escapeHtml(String(person.avatar).trim());
-        return `<img src="${src}" alt="${escapeHtml(person.name || '')}" loading="lazy"
+      const effectiveSrc = getEffectiveAvatarUrl(person);
+      if (effectiveSrc) {
+        const src = escapeHtml(effectiveSrc);
+        return `<img src="${src}" alt="${escapeHtml(person?.name || '')}" loading="lazy"
                      onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
                      class="${sizeClass} avatar-circle border border-brass-400/70 bg-cream-100" />
                 <span style="display:none" class="${sizeClass} rounded-full border ${bgClass} items-center justify-center font-bold ${textClass} shrink-0">${fallbackText}</span>`;
       }
       return `<span class="${sizeClass} rounded-full border ${bgClass} flex items-center justify-center font-bold ${textClass} shrink-0">${fallbackText}</span>`;
+    }
+
+    function openDefaultAvatarModal() {
+      document.getElementById('defAvatarEnabled').checked = Boolean(defaultAvatarsConfig.enabled);
+      document.getElementById('defAvatarMaleUrl').value = defaultAvatarsConfig.maleUrl || '';
+      document.getElementById('defAvatarFemaleUrl').value = defaultAvatarsConfig.femaleUrl || '';
+      updateDefaultAvatarPreview();
+      document.getElementById('defaultAvatarModal').classList.remove('hidden');
+    }
+
+    function updateDefaultAvatarPreview() {
+      const mUrl = document.getElementById('defAvatarMaleUrl').value.trim();
+      const fUrl = document.getElementById('defAvatarFemaleUrl').value.trim();
+      const mImg = document.getElementById('defAvatarMalePreview');
+      const fImg = document.getElementById('defAvatarFemalePreview');
+      if (mUrl) { mImg.src = mUrl; mImg.classList.remove('hidden'); } else { mImg.classList.add('hidden'); }
+      if (fUrl) { fImg.src = fUrl; fImg.classList.remove('hidden'); } else { fImg.classList.add('hidden'); }
+    }
+
+    function saveDefaultAvatarConfig(e) {
+      e.preventDefault();
+      defaultAvatarsConfig = {
+        enabled: document.getElementById('defAvatarEnabled').checked,
+        maleUrl: document.getElementById('defAvatarMaleUrl').value.trim(),
+        femaleUrl: document.getElementById('defAvatarFemaleUrl').value.trim(),
+      };
+      saveToStorage();
+      renderSidebarList();
+      renderTree();
+      closeModal('defaultAvatarModal');
+      showToast(defaultAvatarsConfig.enabled
+        ? 'Đã bật ảnh đại diện mặc định Nam/Nữ cho người chưa có ảnh.'
+        : 'Đã tắt ảnh đại diện mặc định (quay về chữ cái viết tắt).');
+    }
+
+    function getDefaultAvatarByGender(gender) {
+      return gender === 'F'
+        ? String(defaultAvatarsConfig.femaleUrl || '').trim()
+        : String(defaultAvatarsConfig.maleUrl || '').trim();
+    }
+
+    function getSelectedAvatarMode() {
+      const checked = document.querySelector('input[name="fAvatarMode"]:checked');
+      return checked ? checked.value : 'none';
+    }
+
+    function setAvatarMode(mode) {
+      const radio = document.querySelector(`input[name="fAvatarMode"][value="${mode}"]`);
+      if (radio) radio.checked = true;
+      onAvatarModeChange();
+    }
+
+    function syncAvatarModeFromValue() {
+      const val = document.getElementById('fAvatar').value.trim();
+      const maleUrl = String(defaultAvatarsConfig.maleUrl || '').trim();
+      const femaleUrl = String(defaultAvatarsConfig.femaleUrl || '').trim();
+      if (!val) {
+        setAvatarMode('none');
+      } else if (val === maleUrl || val === femaleUrl) {
+        setAvatarMode('default');
+      } else {
+        setAvatarMode('custom');
+      }
+    }
+
+    function onAvatarModeChange() {
+      const mode = getSelectedAvatarMode();
+      const customBox = document.getElementById('fAvatarCustomControls');
+      const hint = document.getElementById('fAvatarModeHint');
+      const input = document.getElementById('fAvatar');
+      const gender = document.getElementById('fGender')?.value || 'M';
+
+      if (mode === 'none') {
+        input.value = '';
+        customBox.classList.add('hidden');
+        hint.textContent = 'Đang để trống — sẽ hiển thị chữ cái viết tắt (hoặc ảnh mặc định nếu bật ở thanh công cụ).';
+        hint.classList.remove('hidden');
+      } else if (mode === 'default') {
+        input.value = getDefaultAvatarByGender(gender);
+        customBox.classList.add('hidden');
+        hint.textContent = `Đang dùng ảnh mặc định ${gender === 'F' ? 'Nữ' : 'Nam'} (tự đổi khi đổi giới tính).`;
+        hint.classList.remove('hidden');
+      } else {
+        customBox.classList.remove('hidden');
+        hint.classList.add('hidden');
+      }
+      updateAvatarPreview();
+    }
+
+    function onMemberGenderChange() {
+      if (getSelectedAvatarMode() === 'default') {
+        const gender = document.getElementById('fGender')?.value || 'M';
+        document.getElementById('fAvatar').value = getDefaultAvatarByGender(gender);
+        onAvatarModeChange();
+      }
+    }
+
+    function onCustomAvatarInput() {
+      const radio = document.querySelector('input[name="fAvatarMode"][value="custom"]');
+      if (radio) radio.checked = true;
+      updateAvatarPreview();
     }
 
     function updateAvatarPreview() {
@@ -2706,7 +3022,7 @@
     function clearAvatarField() {
       document.getElementById('fAvatar').value = '';
       document.getElementById('fAvatarFile').value = '';
-      updateAvatarPreview();
+      setAvatarMode('none');
     }
 
     function handleAvatarUpload(ev) {
@@ -2974,7 +3290,48 @@
           </table>
           <div class="bio-title">Tiểu sử & Ghi chú</div>
           <div class="bio-box">${safeNotes}</div>
-        </body></html>
+        
+  <!-- Modal Ảnh đại diện mặc định Nam / Nữ -->
+  <div id="defaultAvatarModal" class="fixed inset-0 z-50 hidden bg-wood-950/60 backdrop-blur-xs flex items-start justify-center p-4 pt-6 sm:pt-10 overflow-y-auto" onclick="closeOnBackdrop(event, 'defaultAvatarModal')">
+    <div class="bg-cream-50 border border-brass-400/50 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+      <div class="bg-wood-900 text-cream-50 px-5 py-3.5 flex items-center justify-between border-b border-brass-400/40">
+        <h3 class="font-serif text-lg font-bold">Ảnh đại diện mặc định (Nam / Nữ)</h3>
+        <button onclick="closeModal('defaultAvatarModal')" class="text-cream-200 hover:text-white text-xl leading-none px-2">✕</button>
+      </div>
+      <form onsubmit="saveDefaultAvatarConfig(event)" class="p-5 space-y-4 text-sm">
+        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-white border border-cream-300 cursor-pointer">
+          <input id="defAvatarEnabled" type="checkbox" class="rounded border-cream-300 w-4 h-4 accent-wood-900" />
+          <span class="font-semibold text-wood-900">Tự động gắn ảnh mặc định cho người chưa có ảnh</span>
+        </label>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-semibold text-wood-700">Link ảnh mặc định Nam</label>
+          <div class="flex items-center gap-3">
+            <img id="defAvatarMalePreview" src="" alt="Nam" class="w-11 h-11 avatar-circle border border-sky-300 bg-sky-50 shrink-0" />
+            <input id="defAvatarMaleUrl" oninput="updateDefaultAvatarPreview()" class="flex-1 px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs" placeholder="https://..." />
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-semibold text-wood-700">Link ảnh mặc định Nữ</label>
+          <div class="flex items-center gap-3">
+            <img id="defAvatarFemalePreview" src="" alt="Nữ" class="w-11 h-11 avatar-circle border border-rose-300 bg-rose-50 shrink-0" />
+            <input id="defAvatarFemaleUrl" oninput="updateDefaultAvatarPreview()" class="flex-1 px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs" placeholder="https://..." />
+          </div>
+        </div>
+
+        <p class="text-[11px] text-wood-600">
+          Áp dụng tự động trên cây gia phả, danh sách tìm kiếm và hồ sơ chi tiết cho những thành viên đang để trống trường <strong>Ảnh đại diện</strong>. Không ghi đè ảnh riêng đã tải lên.
+        </p>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeModal('defaultAvatarModal')" class="px-4 py-2 rounded-lg bg-cream-200 text-wood-900 text-xs font-medium">Hủy</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-wood-900 hover:bg-wood-800 text-brass-400 text-xs font-semibold border border-brass-400/50">Lưu cài đặt</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</body></html>
       `;
 
       const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword;charset=utf-8' });
@@ -3020,7 +3377,7 @@
     const STORAGE_LOGS_KEY = 'vietnam_family_tree_v13_logs';
 
     // Thay YOUR_DEPLOYMENT_ID bằng URL /exec của bản triển khai Apps Script
-    const DEFAULT_CLOUD_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxC-1Q96Rl7N3BSVDjevEHSbpDl-c-TwPs0p0WpVtPf0vZXtG_UnALSbJiRy_TU55dovw/exec';
+    const DEFAULT_CLOUD_ENDPOINT = 'https://script.google.com/macros/s/AKfycbym_uB2txXTA5V9IT6SkwrIjiHpveKxCHDHite_NOIMQv_YRAyJDDryOTxhZmPI1mTHbg/exec';
 
     let authSession = { user: 'Khách', role: 'viewer', pin: '', allowedBranches: [] };
     let cloudConfig = { url: '', key: '', lastSync: '' };
@@ -3336,67 +3693,13 @@
       }
     }
 
-    function validateCloudEndpoint(value) {
-      const raw = String(value || '').trim();
-      if (!raw) throw new Error('Vui lòng nhập Endpoint URL.');
-      let parsed;
-      try { parsed = new URL(raw); } catch (_) { throw new Error('Endpoint URL không hợp lệ.'); }
-      if (!['https:', 'http:'].includes(parsed.protocol)) throw new Error('Endpoint phải bắt đầu bằng https:// hoặc http://.');
-      if (parsed.protocol !== 'https:' && location.protocol === 'https:') throw new Error('Trang đang chạy HTTPS; Endpoint cần dùng HTTPS để tránh bị trình duyệt chặn.');
-      return parsed.href;
-    }
-
     function saveCloudConfig() {
-      try {
-        cloudConfig.url = validateCloudEndpoint(document.getElementById('p4CloudUrl').value);
-        cloudConfig.key = document.getElementById('p4CloudKey').value.trim();
-        localStorage.setItem(STORAGE_CLOUD_KEY, JSON.stringify(cloudConfig));
-        startAutoPullFromDrive();
-        showToast('Đã lưu cấu hình đồng bộ.');
-      } catch (err) {
-        showToast('Không thể lưu cấu hình: ' + err.message);
-        const status = document.getElementById('p4CloudStatus');
-        if (status) status.textContent = 'Cấu hình chưa được lưu: ' + err.message;
-      }
+      cloudConfig.url = document.getElementById('p4CloudUrl').value.trim();
+      cloudConfig.key = document.getElementById('p4CloudKey').value.trim();
+      try { localStorage.setItem(STORAGE_CLOUD_KEY, JSON.stringify(cloudConfig)); } catch (_) {}
+      startAutoPullFromDrive();
+      showToast('Đã lưu cấu hình & bật tự động tải từ Drive.');
     }
-
-    async function testCloudConnection() {
-      const status = document.getElementById('p4CloudStatus');
-      try {
-        const endpoint = validateCloudEndpoint(document.getElementById('p4CloudUrl').value);
-        if (status) status.textContent = 'Đang kiểm tra Endpoint...';
-        const sep = endpoint.includes('?') ? '&' : '?';
-        const response = await fetch(`${endpoint}${sep}action=health&_t=${Date.now()}`, { cache: 'no-store' });
-        if (!response.ok) throw new Error(`Máy chủ trả về HTTP ${response.status}.`);
-        const result = await response.json();
-        if (!result || result.ok !== true || result.service !== 'GiaPhaVietnam') {
-          throw new Error('Endpoint phản hồi nhưng không nhận diện được Apps Script Gia Phả Việt Nam v36.');
-        }
-        cloudConfig.url = endpoint;
-        cloudConfig.key = document.getElementById('p4CloudKey').value.trim();
-        localStorage.setItem(STORAGE_CLOUD_KEY, JSON.stringify(cloudConfig));
-        if (status) status.textContent = `Kết nối thành công • ${result.version || 'Apps Script'} • ${result.serverTime || ''}`;
-        showToast('Kết nối Apps Script thành công.');
-      } catch (err) {
-        if (status) status.textContent = 'Kiểm tra kết nối thất bại: ' + err.message;
-        showToast('Không kết nối được: ' + err.message);
-      }
-    }
-
-    // Đồng bộ cấu hình giữa các tab cùng hồ sơ trình duyệt/origin.
-    // Tab ẩn danh và tab thường có vùng lưu trữ tách biệt nên không thể tự chia sẻ cấu hình.
-    window.addEventListener('storage', (event) => {
-      if (event.key !== STORAGE_CLOUD_KEY || !event.newValue) return;
-      try {
-        const next = JSON.parse(event.newValue);
-        if (!next || typeof next !== 'object') return;
-        cloudConfig = { ...cloudConfig, ...next };
-        const urlInput = document.getElementById('p4CloudUrl');
-        const keyInput = document.getElementById('p4CloudKey');
-        if (urlInput) urlInput.value = cloudConfig.url || '';
-        if (keyInput) keyInput.value = cloudConfig.key || '';
-      } catch (_) {}
-    });
 
     let _confirmResolver = null;
     function confirmDialog(message, title = 'Xác nhận thao tác', okText = 'Xác nhận', danger = true) {
@@ -3584,7 +3887,7 @@
       const statusEl = document.getElementById('p4CloudStatus');
       if (isAuto && statusEl) statusEl.textContent = `Đang tự động đẩy dữ liệu lên Drive...`;
       try {
-        const snapshot = { version: 'v36', metadata: familyMeta, currentRootId, branchInfos, members };
+        const snapshot = { version: 'v40', metadata: familyMeta, currentRootId, branchInfos, members };
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -3749,7 +4052,7 @@
     function exportFullBackupSnapshot() {
       const snapshot = {
         exportedAt: new Date().toISOString(),
-        version: 'v35',
+        version: 'v40',
         metadata: familyMeta,
         currentRootId,
         branchInfos,
@@ -4257,11 +4560,11 @@
         <!-- Tab 2: Lưu trữ trực tuyến -->
         <div id="p4PanelCloud" class="hidden space-y-4">
           <div class="p-4 rounded-xl bg-white border border-cream-300 space-y-3">
-            <div class="font-bold text-wood-950">Cấu hình đồng bộ đám mây (Apps Script / REST / JSONBin / Webhook)</div>
+            <div class="font-bold text-wood-950">Cấu hình đồng bộ đám mây (REST / JSONBin / Webhook)</div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label class="block text-xs font-semibold text-wood-700 mb-1">Endpoint URL</label>
-                <input id="p4CloudUrl" class="w-full px-3 py-2 rounded-lg bg-cream-50 border border-cream-300 text-xs" placeholder="https://script.google.com/macros/s/.../exec" />
+                <input id="p4CloudUrl" class="w-full px-3 py-2 rounded-lg bg-cream-50 border border-cream-300 text-xs" placeholder="https://api.example.com/giapha" />
               </div>
               <div>
                 <label class="block text-xs font-semibold text-wood-700 mb-1">API Key / Bearer Token (tùy chọn)</label>
@@ -4270,7 +4573,6 @@
             </div>
             <div class="flex flex-wrap gap-2">
               <button onclick="saveCloudConfig()" class="px-3.5 py-2 rounded-lg bg-cream-200 hover:bg-cream-300 text-wood-900 text-xs font-semibold">Lưu cấu hình</button>
-              <button onclick="testCloudConnection()" class="px-3.5 py-2 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-semibold">Kiểm tra kết nối</button>
               <button onclick="pushCloudSnapshot()" class="px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">Đẩy dữ liệu lên (PUT/POST)</button>
               <button onclick="pullCloudSnapshot()" class="px-3.5 py-2 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold">Tải dữ liệu về (GET)</button>
               <button onclick="clearLocalCacheAndPullCloud()" class="px-3.5 py-2 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-semibold">Xóa cache &amp; Tải lại từ Drive</button>
